@@ -14,6 +14,9 @@ campaign against 116 real files):
 - LO translates formula text in string cells to the UI locale when exporting
   (``=TYPE(ROW(...))`` -> ``=TYPE(LIGNE(...))``); odfkit keeps the stored
   text, which is the more faithful choice.
+- List-marker vocabulary: LO numbers some lists with letters ("A)", "b.")
+  per list style; odfkit renders every ordered list as "1." (content
+  identical — preserving number formats is a ROADMAP item).
 - Tracked-changes docs: LO's txt export shows revision markup (deleted +
   inserted text concatenated); odfkit extracts the "accept all changes"
   view (insertions kept, deletions and change comments dropped).
@@ -41,9 +44,18 @@ from odfkit.render import to_text  # noqa: E402
 
 WS = re.compile(r"\s+")
 # LO export artifacts that are not content: BOM, bullet glyphs, and literal
-# list numbers (Markdown renumbers automatically: "1." is correct).
+# list markers / auto-numbers (Markdown renumbers automatically: "1." is
+# correct). Letter markers ("A)", "b.") and multi-level numbers ("1.1)",
+# "2.2.1)") too — LO's numbering vocabulary is style-derived and rendered
+# into the export, while the ODF stores no numbering text (odfkit keeps
+# structure via Heading/ListItem blocks; preserving LO's number formats is
+# a ROADMAP item). Stripping only widens leniency for cosmetic prefixes:
+# a stripped line must still be found in odfkit's output to count.
 BOM = "\ufeff"
-LIST_MARKER = re.compile(r"^(?:[•◦▪○●‣∙\-–]|\d+[.)])\s+")
+LIST_MARKER = re.compile(r"^(?:[•◦▪○●‣∙\-–]\s+|\d+(?:\.\d+)*[.)]?\s+|[A-Za-z]+[.)]\s+)")
+# A line that is *only* bullet glyphs (LO exports empty list items as "•"):
+# no information on either side — drop instead of counting it as a miss.
+ONLY_MARKER = re.compile(r"^[•◦▪○●‣∙\-\s]+$")
 
 CSV_FILTER = "csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,false,false,false,false,-1"
 
@@ -53,7 +65,7 @@ def norm_lines(text: str) -> list[str]:
     out = []
     for line in text.split("\n"):
         ln = LIST_MARKER.sub("", WS.sub(" ", line).strip())
-        if ln:
+        if ln and not ONLY_MARKER.match(ln):
             out.append(ln)
     return out
 

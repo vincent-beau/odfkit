@@ -7,6 +7,7 @@ if a change alters them, the diff must be explained (agents.md §5.2).
 
 from pathlib import Path
 
+import pytest
 from _build import meta_xml, odf_bytes, odt_xml
 
 from odfkit import extract
@@ -223,26 +224,99 @@ def test_tracked_changes_give_accept_all_view() -> None:
     assert "Auditor" not in out  # change metadata dropped
 
 
-def test_table_of_content_title_and_entries_extracted() -> None:
-    # LO writes the rendered TOC in <text:table-of-content>; its
-    # *-source/*-template siblings are generation templates and must NOT
-    # duplicate the title text.
+@pytest.mark.parametrize(
+    "container", ["table-of-content", "table-index", "object-index", "bibliography"]
+)
+def test_generated_index_title_and_entries_extracted(container: str) -> None:
+    # LO writes rendered indexes as <text:table-of-content> (TOC),
+    # <text:table-index> (lists of tables), <text:object-index> and
+    # <text:bibliography> — all with the same shape. Their *-source/*-template
+    # siblings are generation templates and must NOT duplicate the title
+    # text. (The last three were found via the real corpus file
+    # "3941 index link entry TableObject.odt": 63.6% → 100% oracle coverage.)
     content = odt_xml(
-        '<text:table-of-content text:name="TOC1">'
-        "<text:table-of-content-source>"
+        f'<text:{container} text:name="Idx1">'
+        f"<text:{container}-source>"
         "<text:index-title-template>Template Title</text:index-title-template>"
-        "</text:table-of-content-source>"
+        f"</text:{container}-source>"
         "<text:index-body>"
-        "<text:index-title><text:p>Table of Contents</text:p></text:index-title>"
-        "<text:p><text:a xlink:href='#anchor'>Chapter One</text:a></text:p>"
+        "<text:index-title><text:p>Index Heading</text:p></text:index-title>"
+        "<text:p><text:a xlink:href='#anchor'>Entry One</text:a></text:p>"
         "</text:index-body>"
-        "</text:table-of-content>"
+        f"</text:{container}>"
     )
     doc = extract(odf_bytes("odt", content))
     texts = [getattr(b, "text", "") for b in doc.blocks]
-    assert "Table of Contents" in texts  # rendered title kept
+    assert "Index Heading" in texts  # rendered title kept
     assert "Template Title" not in texts  # generation template skipped
-    assert any("Chapter One" in t for t in texts)  # entry kept
+    assert any("Entry One" in t for t in texts)  # entry kept
+
+
+def test_inline_metadata_and_comments_not_leaking() -> None:
+    # Real-world regression (2026-12 campaign, formula-spec doc): embedded
+    # objects carry svg:desc metadata ("formula") and paragraphs can hold
+    # comments (office:annotation: author/date/body) — none is prose, but
+    # the never-lose-text recursion dumped them mid-sentence (3316 svg:desc
+    # leaks corpus-wide). Real text-box content inside frames must survive.
+    draw = 'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"'
+    svg = 'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"'
+    dc = 'xmlns:dc="http://purl.org/dc/elements/1.1/"'
+    content = odt_xml(
+        f"<text:p>Before <draw:frame {draw} {svg}>"
+        "<draw:image/>"
+        "<svg:desc>formula</svg:desc>"
+        "<draw:text-box><text:p>box keeps</text:p></draw:text-box>"
+        "</draw:frame> middle.</text:p>"
+        f"<text:p>First <office:annotation {dc}>"
+        "<dc:creator>Someone</dc:creator>"
+        "<dc:date>2026-01-01T00:00:00</dc:date>"
+        "<text:p>hidden comment body</text:p>"
+        "</office:annotation> second.</text:p>"
+    )
+    out = to_text(extract(odf_bytes("odt", content)))
+    assert "formula" not in out  # svg:desc dropped
+    assert "Someone" not in out and "2026-01-01" not in out  # comment meta dropped
+    assert "hidden comment body" not in out  # comment body dropped
+    assert "box keeps" in out  # real text-box content kept
+    assert "Before" in out and "middle." in out  # flow text kept
+    assert "First" in out and "second." in out
+
+
+def test_list_header_and_footer_text_extracted() -> None:
+    # LO wraps a list's intro/outro prose in <text:list-header> /
+    # <text:list-footer> inside the <text:list> (150 in the corpus) —
+    # _walk_list used to keep only list-item children and drop them.
+    content = odt_xml(
+        "<text:list>"
+        "<text:list-header><text:p>Intro prose</text:p></text:list-header>"
+        "<text:list-item><text:p>Item one</text:p></text:list-item>"
+        "<text:list-footer><text:p>Outro prose</text:p></text:list-footer>"
+        "</text:list>"
+    )
+    doc = extract(odf_bytes("odt", content))
+    texts = [getattr(b, "text", "") for b in doc.blocks]
+    assert texts[0] == "Intro prose"  # in flow order, before the items
+    assert any("Item one" in t for t in texts)
+    assert "Outro prose" in texts
+
+
+def test_table_header_rows_wrapper_extracted() -> None:
+    # ODF schema §9.1.7: rows may be wrapped in <table:table-header-rows>
+    # (676 in the corpus) — _walk_table used to accept only direct
+    # <table:table-row> children and silently dropped the wrapped rows.
+    content = odt_xml(
+        "<table:table>"
+        "<table:table-header-rows>"
+        "<table:table-row><table:table-cell><text:p>Hdr</text:p></table:table-cell></table:table-row>"
+        "</table:table-header-rows>"
+        "<table:table-row><table:table-cell><text:p>Val</text:p></table:table-cell></table:table-row>"
+        "</table:table>"
+    )
+    doc = extract(odf_bytes("odt", content))
+    table = next(b for b in doc.blocks if isinstance(b, Table))
+    assert len(table.rows) == 2  # wrapped row kept, in document order
+    assert _cell_text(table.rows[0][0]) == "Hdr"
+    assert _cell_text(table.rows[1][0]) == "Val"
 
 
 def test_unstyled_nested_list_uses_paragraph_list_style() -> None:

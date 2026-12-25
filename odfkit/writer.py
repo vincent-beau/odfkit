@@ -11,6 +11,7 @@ styles and named paragraph styles resolve regardless of which part they live in.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from xml.etree import ElementTree as ET
 
 from ._blocks import Block, Document, Heading, ListItem, Paragraph, Run, Table
@@ -30,11 +31,13 @@ _TEXT_S = q("text", "s")
 _TEXT_TAB = q("text", "tab")
 _TEXT_LINE_BREAK = q("text", "line-break")
 _TEXT_SECTION = q("text", "section")
-_TEXT_TOC = q("text", "table-of-content")
-_TEXT_INDEX_BODY = q("text", "index-body")
+_TEXT_LIST_HEADER = q("text", "list-header")
+_TEXT_LIST_FOOTER = q("text", "list-footer")
 _TEXT_INDEX_TITLE = q("text", "index-title")
+_TEXT_INDEX_BODY = q("text", "index-body")
 _TABLE = q("table", "table")
 _TABLE_ROW = q("table", "table-row")
+_TABLE_HEADER_ROWS = q("table", "table-header-rows")
 _TABLE_CELL = q("table", "table-cell")
 _COVERED_CELL = q("table", "covered-table-cell")
 _OFFICE_BODY = q("office", "body")
@@ -43,6 +46,21 @@ _OFFICE_TEXT = q("office", "text")
 # Local names treated as block-level when walking unknown nodes (recurse rather
 # than drop). Kept small on purpose.
 _BLOCK_LOCAL = frozenset({"p", "h", "list", "table", "section"})
+
+# Inline subtrees that are metadata, never prose: object/image descriptions
+# (svg:desc/svg:title — 3316 "formula"/"Figure N" leaks in the corpus alone)
+# and comments (office:annotation — author/date/body would land mid-sentence).
+# Their tails still belong to the flow and are kept.
+_SKIP_INLINE_SUBTREES = frozenset({q("svg", "desc"), q("svg", "title"), q("office", "annotation")})
+
+# Generated-index containers (ODF spec §19): table of contents, table/object
+# lists, bibliography. All share the shape  <container> → *-source /
+# *-template (generation templates, skipped) + rendered index-title /
+# index-body. Found via the corpus: table-of-content (TOC), table-index
+# (lists of tables), object-index, bibliography.
+_INDEX_CONTAINER_LOCALS = frozenset(
+    {"table-of-content", "table-index", "object-index", "bibliography"}
+)
 
 
 def _local(tag: str) -> str:
@@ -90,6 +108,8 @@ def _inline_runs(
             add("\n", base, link)
         elif tag == _TEXT_SECTION:
             runs.extend(_inline_runs(child, base, resolver, link))
+        elif tag in _SKIP_INLINE_SUBTREES:
+            pass  # metadata: object descriptions / comments, not prose
         else:
             runs.extend(_inline_runs(child, base, resolver, link))  # never lose text
         add(child.tail or "", base, link)
@@ -136,7 +156,7 @@ def _process_block(
         blocks.append(_walk_table(elem, resolver))
     elif tag == _TEXT_SECTION or _local(tag) in _BLOCK_LOCAL:
         _walk_into(elem, resolver, blocks, depth)
-    elif tag == _TEXT_TOC:
+    elif _local(tag) in _INDEX_CONTAINER_LOCALS:
         _walk_toc(elem, resolver, blocks)
     elif tag == _TEXT_INDEX_TITLE:
         # Rendered TOC title: a text container (its text may sit directly
@@ -147,9 +167,10 @@ def _process_block(
 
 
 def _walk_toc(toc_elem: ET.Element, resolver: StyleResolver, blocks: list[Block]) -> None:
-    """Extract a rendered table of contents: its title and entry paragraphs.
+    """Extract a rendered generated index (TOC / table / object / bibliography):
+    its title and entry paragraphs.
 
-    The ``*-source`` / ``*-template`` siblings define how entries are
+    The ``*-source`` / ``*-template`` children define how entries are
     generated — extracting them would duplicate the title text, so only the
     rendered ``text:index-body`` / ``text:index-title`` children are walked.
     """
@@ -173,6 +194,11 @@ def _walk_list(
     style_name = list_elem.get(q("text", "style-name"))
     ordered = resolver.list_is_ordered(style_name, depth + 1)
     for item in list_elem:
+        if item.tag in (_TEXT_LIST_HEADER, _TEXT_LIST_FOOTER):
+            # A list's intro/outro prose — content, not an item (150
+            # list-headers in the corpus; LO wraps them in text:p).
+            _walk_into(item, resolver, blocks, depth)
+            continue
         if item.tag != _TEXT_LIST_ITEM:
             continue
         for child in item:
@@ -212,14 +238,25 @@ def _int_attr(elem: ET.Element, name: str, default: int, cap: int) -> int:
         return default
 
 
+def _iter_table_rows(table_elem: ET.Element) -> Iterator[ET.Element]:
+    """Yield ``table:table-row`` children in document order, including rows
+    wrapped in ``table:table-header-rows`` (ODF schema §9.1.7 — header blocks
+    LO and TC tooling emit; 676 in the corpus, all carrying real content)."""
+    for child in table_elem:
+        if child.tag == _TABLE_ROW:
+            yield child
+        elif child.tag == _TABLE_HEADER_ROWS:
+            for row in child:
+                if row.tag == _TABLE_ROW:
+                    yield row
+
+
 def _walk_table(table_elem: ET.Element, resolver: StyleResolver) -> Table:
     rows: list[list[list[Block]]] = []
     # Budget counts repeat-expansion only (see _walk_sheet in spreadsheet.py):
     # literal cells are bounded by the part-size cap, expansion by _limits.py.
     expanded = 0
-    for row in table_elem:
-        if row.tag != _TABLE_ROW:
-            continue
+    for row in _iter_table_rows(table_elem):
         row_repeat = _int_attr(row, q("table", "number-rows-repeated"), 1, cap=1000)
         cells: list[list[Block]] = []
         for cell in row:
