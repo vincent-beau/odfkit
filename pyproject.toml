@@ -31,6 +31,9 @@ dev = [
     "pytest>=7",
     "ruff>=0.4",
     "mypy>=1.8",
+    # The upstream-integration simulation (tests/test_integration_upstream.py)
+    # mirrors nextcloud-mcp-server's processor conventions, which use anyio.
+    "anyio>=4",
 ]
 
 [project.scripts]

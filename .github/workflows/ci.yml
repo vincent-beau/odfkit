@@ -23,8 +23,8 @@ jobs:
           python -m pip install -e ".[dev]"
       - name: Lint (ruff)
         run: |
-          ruff check odfkit/ tests/
-          ruff format --check odfkit/ tests/
+          ruff check odfkit/ tests/ contrib/
+          ruff format --check odfkit/ tests/ contrib/
       - name: Type check (mypy strict)
         run: mypy
       - name: Tests
