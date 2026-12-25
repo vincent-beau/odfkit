@@ -9,11 +9,12 @@ deterministic and idempotent, fully typed (PEP 561 `py.typed`), Python 3.10+.
 ## Why
 
 ODF is LibreOffice's native format and an ISO/IEC standard (26300), yet most
-Python extraction stacks treat it as second class — e.g.
-`cbcoutinho/nextcloud-mcp-server` supports ODF *only* when a Collabora Online
-service is configured; without one (the default deployment) every
-`.odt/.ods/.odp` is dead-lettered as `unsupported_type`. odfkit fills that gap
-in-process: no LibreOffice, no network, no external service.
+Python extraction stacks treat it as second class — readers either skip it or
+expect a running office-suite service to be available. odfkit makes ODF
+content directly reachable from Python with zero runtime dependencies (no
+LibreOffice, no network, no external service), so `.odt`/`.ods`/`.odp` files
+can feed LLM and document pipelines, search indexing, conversion tooling and
+automation anywhere Python runs.
 
 ## Install
 
@@ -63,7 +64,7 @@ Exit codes: `0` success, `2` broken/unreadable input (message on stderr).
 |---|---|---|---|
 | `.odt` | `odt` | ✅ | Headings (incl. HTML-import style chains), ordered/bullet lists incl. nesting (incl. unstyled nested lists), tables (merged cells counted, nested tables), rendered tables of content, tracked changes as the "accept all changes" view, bold/italic/strikethrough runs, hyperlinks, line breaks, tabs, sections, document title |
 | `.ods` | `ods` | ✅ | All sheets, value-type dispatch (string/float/percentage/currency/date/time/boolean), cached formula results, merged (covered) cells, LibreOffice padding collapse, used-range trim |
-| `.odp` | `odp` | ⚠️ best-effort | Slides, titles, body text, speaker notes (both LibreOffice shapes: inline `presentation:notes` sections and legacy notes pages); field placeholders (`<numéro>`) excluded. Validated against a real text-heavy LO-generated deck + ODF TC test decks; slide tables/lists flatten to body lines |
+| `.odp` | `odp` | ⚠️ best-effort | Slides, titles, body text as blocks (tables, nested lists and run formatting survive), speaker notes (both LibreOffice shapes: inline `presentation:notes` sections and legacy notes pages); field placeholders (`<numéro>`) excluded; title detection heuristic. Validated against a real text-heavy LO-generated deck + ODF TC test decks |
 
 ## Real-world validation
 
@@ -72,11 +73,12 @@ The extractor is tested against **122 real files** (official ODF TC documents
 plus LibreOffice-converted HTML/DOCX/RTF/XLSX/CSV feature docs) and a
 phase-2 corpus of **unseen generators** (a text-heavy python-pptx→ODP deck,
 odfpy-written ODT/ODS, pandoc-written ODT, CJK/RTL/emoji torture doc, a
-50k-row spreadsheet): zero unhandled exceptions, zero hangs (slowest 2.1 s),
+50k-row spreadsheet): zero unhandled exceptions, zero hangs (slowest 2.2 s),
 a LibreOffice text-export oracle cross-check with every miss explained
 (locale display formats, LO formula localization, revision markup — see
-`tests/realworld/oracle.py`), and **22,000 deterministic mutation-fuzz cases**
-with zero contract violations. Reproduce with:
+`tests/realworld/oracle.py`), and **34,000+ deterministic mutation-fuzz
+cases** (campaign + per-change regression gates) with zero contract
+violations. Reproduce with:
 
 ```bash
 tests/realworld/make_corpus.sh   # download odf-tc + generate feature docs
@@ -120,16 +122,12 @@ tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
   before parsing (expansion-bomb protection), and attribute-driven
   repetition (`text:s` spaces, outline/list levels) is clamped
   (`odfkit/_limits.py`).
-- **Collabora parity gap**: when Collabora *is* configured upstream, that
-  path is strictly better (full native-reader fidelity + image captioning).
-  odfkit is the no-Collabora fallback and must never shadow the Collabora
-  processor (it registers below it, by design).
 
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 85 tests, ~2 s
+pytest                                # 86 tests, ~2 s
 ruff check odfkit/ tests/ contrib/ && ruff format odfkit/ tests/ contrib/
 mypy                                  # strict, odfkit/ only
 tests/make_fixtures.sh                # regenerate fixtures (needs soffice)

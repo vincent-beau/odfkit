@@ -63,11 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and fixed: 4 ODT extraction bugs (phase 1), ODP notes/field-placeholder
   handling, repeat-budget truncation of legitimate big sheets, and 4
   corrupt-container exception leaks (all pinned by regression tests).
-- **Upstream contribution artifact** (`contrib/odf_processor.py`): drop-in
-  `DocumentProcessor` for nextcloud-mcp-server (priority 12 — fills the
-  no-Collabora ODF gap without shadowing Collabora), simulated against a
-  faithful stand-in of the upstream contract in
-  `tests/test_integration_upstream.py`.
+- **Integration adapter** (`contrib/odf_processor.py`): drop-in
+  `DocumentProcessor` for nextcloud-mcp-server (registered below richer
+  configured paths), simulated against a faithful stand-in of the upstream
+  contract in `tests/test_integration_upstream.py`.
 - **ODT extraction**: paragraphs, headings (outline-level → style-chain
   detection, including HTML-import `text:p`-as-heading), ordered/bullet
   lists with nesting (paragraph-style chain + `<text:list>` depth,
