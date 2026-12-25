@@ -41,6 +41,7 @@ _DRAW_TEXT_BOX = q("draw", "text-box")
 _TEXT_P = q("text", "p")
 _PRES_CLASS = q("presentation", "class")
 _PRES_NOTES = q("presentation", "notes")
+_OFFICE_ANNOTATION = q("office", "annotation")
 
 # Field elements whose text content is a display placeholder ("<numéro>",
 # "<number>", …), not document content.
@@ -69,6 +70,26 @@ def _notes_section_ids(page: ET.Element) -> frozenset[int]:
     """Ids of every element in the page's ``<presentation:notes>`` child."""
     section = page.find(_PRES_NOTES)
     return frozenset(id(e) for e in section.iter()) if section is not None else frozenset()
+
+
+def _annotation_ids(page: ET.Element) -> frozenset[int]:
+    """Ids of every element inside the page's ``office:annotation`` comments.
+
+    Comment bodies are ``text:p`` elements like any other — a structural walk
+    must not visit them (the writer skips annotations inline and at block
+    level; this is the ODP-side equivalent). Only ``office:`` annotations
+    exist in the ODF spec and across the corpus.
+    """
+    ids: set[int] = set()
+    for el in page.iter():
+        if el.tag == _OFFICE_ANNOTATION:
+            ids.update(id(e) for e in el.iter())
+    return frozenset(ids)
+
+
+def _skip_ids(page: ET.Element) -> frozenset[int]:
+    """Ids of subtrees that are never content: notes sections + comments."""
+    return _notes_section_ids(page) | _annotation_ids(page)
 
 
 def _notes_from_section(page: ET.Element) -> str | None:
@@ -160,12 +181,12 @@ def extract_odp(content_root: ET.Element, resolver: StyleResolver) -> Document:
         # Old-style notes page: attach its text to the previous slide.
         if "notes" in style_name:
             if slides:
-                note_text = " ".join(_page_lines(page, _notes_section_ids(page)))
+                note_text = " ".join(_page_lines(page, _skip_ids(page)))
                 if note_text:
                     prev = slides[-1]
                     prev.notes = f"{prev.notes} {note_text}".strip() if prev.notes else note_text
             continue
-        skip = _notes_section_ids(page)
+        skip = _skip_ids(page)
         notes = _notes_from_section(page)
         blocks = _slide_blocks(page, resolver, skip)
         title = _find_title(page, resolver, skip)

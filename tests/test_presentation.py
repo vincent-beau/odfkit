@@ -199,6 +199,24 @@ def test_nested_list_levels_survive() -> None:
     assert _plain(doc.slides[0].body) == "top nested"
 
 
+def test_slide_comments_never_leak() -> None:
+    # office:annotation bodies are comments, not slide content. The ODT path
+    # skips them inline and at block level; the structural slide walk must
+    # skip them too (pre-existing leak in the old strings-only walk as well).
+    pages = _page(
+        None,
+        "<draw:frame><draw:text-box>"
+        "<text:p>Visible slide text.</text:p>"
+        '<office:annotation xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        "<dc:creator>Bob</dc:creator>"
+        "<text:p>SECRET COMMENT BODY</text:p>"
+        "</office:annotation>"
+        "</draw:text-box></draw:frame>",
+    )
+    doc = extract(odf_bytes("odp", odp_xml(pages)))
+    assert _plain(doc.slides[0].body) == "Visible slide text."
+
+
 def test_heading_links_and_bold_survive_in_slides() -> None:
     # text:h inside a slide was silently dropped by the strings-only walk
     # (never-lose-text); run formatting and links now ride the writer

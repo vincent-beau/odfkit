@@ -39,6 +39,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the writer's block machinery, so slide tables inherit the repeat-expansion
   budget and slide text inherits the attribute clamps.
 
+### Fixed
+
+- **Slide comments no longer leak into body text**: the ODP walk could
+  surface `office:annotation` bodies (comment author/date/text) as slide
+  or notes text — it recursed through drawing containers into comment
+  subtrees. The skip set now covers annotation ids on both ODP paths
+  (structural slide walk + legacy notes pages); the ODT path already
+  skipped them (inline + block level). Pre-existing in the old
+  strings-only walk; found by self-review of the slide-fidelity change
+  and pinned by a regression test.
+
 ### Added
 
 - **Real-world validation harness** (`tests/realworld/`): corpus builder
