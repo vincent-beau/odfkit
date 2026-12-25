@@ -214,12 +214,12 @@ def _int_attr(elem: ET.Element, name: str, default: int, cap: int) -> int:
 
 def _walk_table(table_elem: ET.Element, resolver: StyleResolver) -> Table:
     rows: list[list[list[Block]]] = []
-    spent = 0  # cells materialised so far (budget guard — see _limits.py)
+    # Budget counts repeat-expansion only (see _walk_sheet in spreadsheet.py):
+    # literal cells are bounded by the part-size cap, expansion by _limits.py.
+    expanded = 0
     for row in table_elem:
         if row.tag != _TABLE_ROW:
             continue
-        if spent >= MAX_EXPANDED_CELLS:
-            break  # budget exhausted: drop the rest, never hang
         row_repeat = _int_attr(row, q("table", "number-rows-repeated"), 1, cap=1000)
         cells: list[list[Block]] = []
         for cell in row:
@@ -228,20 +228,22 @@ def _walk_table(table_elem: ET.Element, resolver: StyleResolver) -> Table:
             col_repeat = _int_attr(cell, q("table", "number-columns-repeated"), 1, cap=1000)
             covered = cell.tag == _COVERED_CELL
             content = [] if covered else _walk_blocks(cell, resolver)
-            # Budget guard: one row may never exceed the whole budget.
-            take = min(col_repeat, MAX_EXPANDED_CELLS - len(cells))
-            for _ in range(max(0, take)):
+            # Budget the expansion beyond the literal cell only; repeats
+            # collapse to 1 once it runs out — content kept, expansion stops.
+            extra = min(col_repeat - 1, MAX_EXPANDED_CELLS - expanded)
+            for _ in range(1 + extra):
                 cells.append([] if covered else content)
+            expanded += extra
         # Duplicate the row as often as the remaining budget allows.
         width = len(cells)
         if width:
-            copies = min(row_repeat, (MAX_EXPANDED_CELLS - spent) // width)
+            copies = min(row_repeat, 1 + max(0, MAX_EXPANDED_CELLS - expanded) // width)
         else:
             # Empty rows cost no cells; cap them by row count instead.
             copies = min(row_repeat, MAX_EXPANDED_CELLS - len(rows))
         for _ in range(max(0, copies)):
             rows.append(list(cells))
-            spent += width
+        expanded += width * max(0, copies - 1)
     return Table(rows=rows, header=None)
 
 

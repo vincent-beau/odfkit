@@ -50,6 +50,41 @@ def test_broken_optional_part_degrades() -> None:
     assert doc.blocks[0].text == "hello"  # type: ignore[attr-defined]
 
 
+def test_broken_encoding_declaration_is_odf_error() -> None:
+    # Fuzz finding (2026-12): a corrupt `encoding` in the XML declaration
+    # leaks LookupError from the codecs layer through expat — parse_xml must
+    # wrap it as OdfError.
+    xml = '<?xml version="1.0" encoding="bogus-8"?>' + odt_xml("<text:p>hi</text:p>")
+    with pytest.raises(OdfError, match="malformed XML"):
+        extract(odf_bytes("odt", xml))
+
+
+def test_corrupt_local_header_is_odf_error() -> None:
+    # Fuzz finding: zf.open() on a corrupt local file header raises
+    # BadZipFile — read_part must wrap it as OdfError.
+    data = bytearray(odf_bytes("odt", odt_xml("<text:p>hi</text:p>")))
+    i = data.find(b"content.xml")  # local-header name copy comes first
+    assert i > 30
+    data[i - 30] = ord("X")  # break the "PK\x03\x04" local-header signature
+    with pytest.raises(OdfError, match="could not be decompressed"):
+        extract(bytes(data))
+
+
+def test_corrupt_central_directory_utf8_is_odf_error() -> None:
+    # Fuzz finding: a corrupt central-directory entry with the UTF-8 flag
+    # set leaks UnicodeDecodeError from zipfile internals during ZipFile()
+    # construction — open_odf must wrap it as OdfError.
+    data = bytearray(odf_bytes("odt", odt_xml("<text:p>hi</text:p>")))
+    cd = data.find(b"PK\x01\x02")
+    assert cd >= 0
+    flags = int.from_bytes(data[cd + 8 : cd + 10], "little") | 0x800  # UTF-8 flag
+    data[cd + 8 : cd + 10] = flags.to_bytes(2, "little")
+    namelen = int.from_bytes(data[cd + 28 : cd + 30], "little")
+    data[cd + 46 : cd + 46 + namelen] = b"\xff" * namelen  # invalid UTF-8 name
+    with pytest.raises(OdfError, match="not a valid ODF/ZIP container"):
+        extract(bytes(data))
+
+
 def test_unknown_elements_degrade() -> None:
     # Unknown block elements are skipped; unknown inline content is kept
     # ("never lose text" — writer.py recurses into unknown inlines).
@@ -97,6 +132,21 @@ def test_odt_table_repeat_bomb_stays_bounded() -> None:
     cells = sum(len(row) for row in table.rows)
     assert cells <= MAX_EXPANDED_CELLS
     assert elapsed < 2.0
+
+
+def test_odt_large_literal_table_not_truncated() -> None:
+    # Writer-side twin of test_large_literal_sheet_not_truncated: the budget
+    # counts repeat expansion only, so a genuine big table is never truncated.
+    n_rows = 17_000  # × 6 cells = 102k literal cells > MAX_EXPANDED_CELLS
+    rows = "".join(
+        "<table:table-row>"
+        + "<table:table-cell><text:p>v</text:p></table:table-cell>" * 6
+        + "</table:table-row>"
+        for _ in range(n_rows)
+    )
+    doc = extract(odf_bytes("odt", odt_xml(f"<table:table>{rows}</table:table>")))
+    table = doc.blocks[0]
+    assert len(table.rows) == n_rows
 
 
 def test_deep_nesting_raises_odf_error_not_recursion() -> None:

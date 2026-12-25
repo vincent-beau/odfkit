@@ -138,3 +138,19 @@ def test_thousand_row_sheet_under_2s() -> None:
     assert len(sheet.rows) == 1000
     assert all(len(r) == 5 for r in sheet.rows)
     assert elapsed < 2.0
+
+
+def test_large_literal_sheet_not_truncated() -> None:
+    # Real-world regression (2026-12 phase 2): a genuine 50k-row LO-generated
+    # sheet hit the old flat budget (which counted literal cells too) and was
+    # silently truncated at ~16.6k rows. The budget now counts repeat
+    # expansion only — literal cells are bounded by the part-size cap instead.
+    n_rows = 17_000  # × 6 cells = 102k literal cells > MAX_EXPANDED_CELLS
+    rows = "".join(
+        "<table:table-row>"
+        + '<table:table-cell office:value-type="string"><text:p>v</text:p></table:table-cell>' * 6
+        + "</table:table-row>"
+        for _ in range(n_rows)
+    )
+    doc = extract(odf_bytes("ods", ods_xml(f'<table:table table:name="Big">{rows}</table:table>')))
+    assert len(doc.sheets[0].rows) == n_rows

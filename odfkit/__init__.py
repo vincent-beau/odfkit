@@ -55,8 +55,11 @@ _DRAW_PAGE = q("draw", "page")
 def _detect_kind(zf: zipfile.ZipFile, content_root: ET.Element) -> str:
     """Determine odt/ods/odp from the mimetype part, else from structure."""
     try:
-        mime = zf.read("mimetype").decode("ascii", "replace").strip()
-    except (KeyError, OSError):
+        # Through read_part: a corrupt mimetype entry must degrade to the
+        # structural fallback, not leak BadZipFile/zlib.error.
+        data = read_part(zf, "mimetype")
+        mime = data.decode("ascii", "replace").strip() if data else ""
+    except OdfError:
         mime = ""
     kind = _MIME_KIND.get(mime)
     if kind:

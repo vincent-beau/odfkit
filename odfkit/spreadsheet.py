@@ -88,12 +88,15 @@ def _cell_value(cell: ET.Element) -> str:
 def _walk_sheet(sheet: ET.Element) -> Sheet:
     name = sheet.get(q("table", "name")) or ""
     rows: list[list[str]] = []
-    spent = 0  # cells materialised so far (budget guard — see _limits.py)
+    # The budget counts only cells *created by repeat expansion* — the DoS
+    # vector of _limits.py (a few hundred bytes asking for billions of cells).
+    # Literal XML cells are bounded by the part-size cap instead, so a
+    # legitimate big sheet (LO pads every row to ~16k columns) is never
+    # silently truncated: real-world 50k-row file hit the old flat budget.
+    expanded = 0
     for row in sheet:
         if row.tag != _TABLE_ROW:
             continue
-        if spent >= MAX_EXPANDED_CELLS:
-            break  # budget exhausted: drop the rest, never hang
         row_repeat = _int_attr(row, q("table", "number-rows-repeated"), 1, _MAX_ROW_REPEAT)
         cells: list[str] = []
         for cell in row:
@@ -108,20 +111,21 @@ def _walk_sheet(sheet: ET.Element) -> Sheet:
                 take = 1
             else:
                 take = col_repeat
-            # Budget guard: one row may never exceed the whole budget.
-            take = min(take, MAX_EXPANDED_CELLS - len(cells))
-            if take > 0:
-                cells.extend([val] * take)
+            # Budget the expansion beyond the literal cell only; when it runs
+            # out, repeats collapse to 1 — content is kept, expansion stops.
+            extra = min(take - 1, MAX_EXPANDED_CELLS - expanded)
+            cells.extend([val] * (1 + extra))
+            expanded += extra
         # Duplicate the row as often as the remaining budget allows.
         width = len(cells)
         if width:
-            copies = min(row_repeat, (MAX_EXPANDED_CELLS - spent) // width)
+            copies = min(row_repeat, 1 + max(0, MAX_EXPANDED_CELLS - expanded) // width)
         else:
             # Empty rows cost no cells; cap them by row count instead.
             copies = min(row_repeat, MAX_EXPANDED_CELLS - len(rows))
         for _ in range(max(0, copies)):
             rows.append(list(cells))
-            spent += width
+        expanded += width * max(0, copies - 1)
     return Sheet(name=name, rows=_trim(rows))
 
 

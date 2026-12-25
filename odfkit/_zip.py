@@ -54,7 +54,10 @@ def open_odf(source: Source) -> zipfile.ZipFile:
         if isinstance(source, io.BytesIO):
             source.seek(0)
             return zipfile.ZipFile(source)
-    except (zipfile.BadZipFile, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001 — trust boundary: besides
+        # BadZipFile/OSError, a corrupt central directory leaks
+        # UnicodeDecodeError/ValueError from zipfile internals (fuzz
+        # campaign 2026-12); every container failure is an OdfError.
         raise OdfError(f"not a valid ODF/ZIP container: {exc}") from exc
     raise OdfError(f"unsupported source type: {type(source).__name__}")
 
@@ -77,15 +80,22 @@ def read_part(zf: zipfile.ZipFile, name: str) -> bytes | None:
         )
     chunks: list[bytes] = []
     total = 0
-    with zf.open(name) as fh:
-        while chunk := fh.read(_ChunkSize):
-            total += len(chunk)
-            if total > MAX_PART_UNCOMPRESSED:
-                raise OdfError(
-                    f"part {name!r} exceeded the {MAX_PART_UNCOMPRESSED}-byte cap "
-                    f"while decompressing; refusing"
-                )
-            chunks.append(chunk)
+    try:
+        with zf.open(name) as fh:
+            while chunk := fh.read(_ChunkSize):
+                total += len(chunk)
+                if total > MAX_PART_UNCOMPRESSED:
+                    raise OdfError(
+                        f"part {name!r} exceeded the {MAX_PART_UNCOMPRESSED}-byte cap "
+                        "while decompressing; refusing"
+                    )
+                chunks.append(chunk)
+    except OdfError:
+        raise
+    except Exception as exc:  # noqa: BLE001 — trust boundary: a corrupt local
+        # header (BadZipFile) or deflate stream (zlib.error) is a broken
+        # container, never a leak (fuzz campaign 2026-12).
+        raise OdfError(f"part {name!r} could not be decompressed: {exc}") from exc
     return b"".join(chunks)
 
 
@@ -102,5 +112,7 @@ def parse_xml(data: bytes) -> ET.Element:
     """
     try:
         return ET.fromstring(data)
-    except ET.ParseError as exc:
+    except Exception as exc:  # noqa: BLE001 — ParseError is the common case,
+        # but a broken encoding declaration leaks LookupError from the codecs
+        # layer, and deep nesting RecursionError (fuzz campaign 2026-12).
         raise OdfError(f"malformed XML: {exc}") from exc
