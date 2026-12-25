@@ -48,7 +48,7 @@ def _find_title(page: ET.Element, resolver: StyleResolver) -> str | None:
 def extract_odp(content_root: ET.Element, resolver: StyleResolver) -> Document:
     """Extract an ODP :class:`Document` (best-effort) from ``content.xml``."""
     slides: list[Slide] = []
-    for idx, page in enumerate(p for p in content_root.iter() if p.tag == _DRAW_PAGE):
+    for page in (p for p in content_root.iter() if p.tag == _DRAW_PAGE):
         style_name = resolver.normalize(page.get(q("draw", "style-name")) or "").lower()
         lines = _page_lines(page)
         # Notes page: attach its text to the previous slide instead of emitting.
@@ -61,5 +61,7 @@ def extract_odp(content_root: ET.Element, resolver: StyleResolver) -> Document:
             continue
         title = _find_title(page, resolver)
         body = [ln for ln in lines if ln != title]
-        slides.append(Slide(index=idx, title=title, body=body, notes=None))
+        # Index counts slides, not raw pages — skipped notes pages must not
+        # create gaps (the renderer's "Slide N" fallback reads this).
+        slides.append(Slide(index=len(slides), title=title, body=body, notes=None))
     return Document(kind="odp", slides=slides)

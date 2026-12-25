@@ -18,6 +18,8 @@ TABLE = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
 STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0"
 FO = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
 XLINK = "http://www.w3.org/1999/xlink"
+DRAW = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+PRESENTATION = "urn:oasis:names:tc:opendocument:xmlns:presentation:1.0"
 
 _MIME = {
     "odt": "application/vnd.oasis.opendocument.text",
@@ -56,5 +58,15 @@ def ods_xml(sheets_inner: str) -> str:
     return (
         f"<office:office {_NSDECL}><office:body>"
         f"<office:spreadsheet>{sheets_inner}</office:spreadsheet>"
+        f"</office:body></office:office>"
+    )
+
+
+def odp_xml(pages_inner: str) -> str:
+    """Wrap *pages_inner* (``draw:page`` elements) in ``office:presentation``."""
+    nsdecl = _NSDECL + f' xmlns:draw="{DRAW}" xmlns:presentation="{PRESENTATION}"'
+    return (
+        f"<office:office {nsdecl}><office:body>"
+        f"<office:presentation>{pages_inner}</office:presentation>"
         f"</office:body></office:office>"
     )
