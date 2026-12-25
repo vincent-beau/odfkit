@@ -17,6 +17,7 @@ venv/
 
 # Test artifacts / user data (never commit)
 tests/.cache/
+tests/realworld/corpus/
 tests/fixtures/corpus/*
 # ...except the deterministic synthetic robustness-gate file (agents.md §5.4)
 !tests/fixtures/corpus/random-bytes.odt
