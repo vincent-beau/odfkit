@@ -7,16 +7,36 @@ dist/
 .venv/
 venv/
 
+# Coverage / test artifacts
+.coverage
+.coverage.*
+htmlcov/
+tests/.cache/
+
 # Tooling caches
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
 # OS
 .DS_Store
+Thumbs.db
+
+# Secrets / local environment (never commit — e.g. upstream-integration tokens)
+.env
+.env.*
+
+# Logs from corpus/oracle/fuzz experiments
+*.log
 
 # Test artifacts / user data (never commit)
-tests/.cache/
 tests/realworld/corpus/
 tests/fixtures/corpus/*
 # ...except the deterministic synthetic robustness-gate file (agents.md §5.4)
