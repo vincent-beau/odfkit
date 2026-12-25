@@ -27,12 +27,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ODT extraction**: paragraphs, headings (outline-level → style-chain
   detection, including HTML-import `text:p`-as-heading), ordered/bullet
   lists with nesting (paragraph-style chain + `<text:list>` depth,
-  including unstyled nested lists via `style:list-style-name`), tables
-  (merged/covered cells counted for width, nested tables kept in the block
-  model), rendered tables of content, tracked changes as the "accept all
-  changes" view, bold/italic/strikethrough runs via character-style
-  inheritance, hyperlinks, line breaks, tabs, sections, document title
+  including unstyled nested lists via `style:list-style-name`, and
+  `list-header`/`list-footer` intro/outro prose), tables (merged/covered
+  cells counted for width, nested tables kept in the block model, rows
+  wrapped in `table:table-header-rows`), rendered generated indexes (TOC,
+  table-of-tables, object lists, bibliography — `*-source`/`*-template`
+  skipped), tracked changes as the "accept all changes" view,
+  bold/italic/strikethrough runs via character-style inheritance,
+  hyperlinks, line breaks, tabs, sections, document title
   (`dc:title` nested under `office:meta`, Title-paragraph fallback).
+  Inline metadata is never extracted: `svg:desc`/`svg:title` object
+  descriptions and `office:annotation` comments are skipped while real
+  text-box content is kept.
 - **ODS extraction**: all sheets, cell value-type dispatch (string/float/
   percentage/currency/date/time/boolean), cached formula results
   (`office:value`, never evaluated), merged (covered) cells, LibreOffice
@@ -47,7 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   level-indented nesting), plain text (tab-separated tables), JSON
   (block-model round-trip via `dataclasses.asdict`).
 - **CLI**: `odfkit FILE [-f md|text|json] [-o OUT]`; exit 0 / 2 (broken
-  input → stderr message).
+  input → stderr message); covered in-process *and* via `python -m odfkit`
+  subprocess tests. Templates (`.ott`/`.ots`/`.otp`) extract like their
+  document kinds; flat ODF (`.fodt` & co.) raises a clear `OdfError`
+  pointing at the zipped form.
 - **DoS guards**: per-table/sheet cell budget for repeat-expansion
   (`odfkit/_limits.py`, realized threat: docling#5485) — the budget counts
   *expanded* cells only, so legitimate large files (50k rows verified) are
@@ -56,14 +65,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   corrupt-container path (bad zip headers, corrupt deflate streams, corrupt
   central directories, broken XML encoding declarations) converts to
   `OdfError` — verified by the fuzz gate.
-- **Test suite**: 67 tests — golden Markdown against LibreOffice-generated
+- **Test suite**: 77 tests — golden Markdown against LibreOffice-generated
   fixtures (schema-validated with the TDF ODF Validator via
   `tests/validate_fixtures.sh`), synthetic edge-case builders
   (`tests/_build.py`), ODP heuristic coverage (titles, both notes shapes,
   field placeholders, slide index continuity), tracked-changes / TOC /
-  HTML-import regressions found by real-world testing, repeat-bomb +
-  large-literal-table regressions, container-boundary leak regressions,
-  1000-row perf smoke, broken/missing/unknown-part degradation, CLI exit
-  codes, upstream-adapter integration simulation.
+  index-family / list-header / header-rows / metadata-leak regressions
+  found by real-world testing, repeat-bomb + large-literal-table
+  regressions, container-boundary leak regressions, template + flat-ODF
+  containers, CLI subprocess wiring, 1000-row perf smoke,
+  broken/missing/unknown-part degradation, upstream-adapter integration
+  simulation.
 - **CI**: GitHub Actions, Python 3.10–3.13, ruff + mypy strict + pytest +
   zero-dependency check.

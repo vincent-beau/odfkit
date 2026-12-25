@@ -96,7 +96,12 @@ tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
 - **Headers/footers, footnotes/endnotes, images, embedded objects, charts**:
   not extracted (no placeholders in v1); TOC entries *are* extracted as plain
   paragraphs. Footnote *text* flows inline where the generator put it (pandoc
-  appends it at document end).
+  appends it at document end). Embedded-object metadata (`svg:desc`
+  descriptions) and comments are never extracted — they are not prose.
+- **Templates** (`.ott`/`.ots`/`.otp`) extract like their document kinds
+  (template mimetypes fall through to structural detection). **Flat ODF**
+  (`.fodt`/`.fods`/`.fodp` — single-file XML) is not supported: a clear
+  `OdfError` says to convert to the zipped form.
 - **ODP slides** are strings-only: table cells and list items inside slides
   flatten to body lines (no per-slide tables/nesting in the block model).
 - **Large tables**: the DoS budget counts repeat-expansion only — literal
@@ -119,7 +124,7 @@ tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 67 tests, ~1.7 s
+pytest                                # 77 tests, ~2 s
 ruff check odfkit/ tests/ contrib/ && ruff format odfkit/ tests/ contrib/
 mypy                                  # strict, odfkit/ only
 tests/make_fixtures.sh                # regenerate fixtures (needs soffice)

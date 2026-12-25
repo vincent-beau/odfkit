@@ -40,6 +40,31 @@ class OdfError(Exception):
     """
 
 
+def _peek_head(source: Source) -> bytes:
+    """First bytes of *source* (best effort), BOM stripped, lowercased —
+    distinguishes flat XML from a corrupt ZIP. Failure path only, so a
+    broken/unreadable source simply yields b""."""
+    try:
+        if isinstance(source, (bytes, bytearray)):
+            head = bytes(source[:256])
+        elif isinstance(source, io.BytesIO):
+            snap = source.tell()
+            source.seek(0)
+            head = source.read(256)
+            source.seek(snap)
+        elif isinstance(source, (str, Path)):
+            with open(source, "rb") as fh:
+                head = fh.read(256)
+        else:
+            return b""
+    except OSError:
+        return b""
+    head = head.lstrip()
+    if head.startswith(b"\xef\xbb\xbf"):
+        head = head[3:].lstrip()
+    return head.lower()
+
+
 def open_odf(source: Source) -> zipfile.ZipFile:
     """Open an ODF file from a path or bytes; return the :class:`~zipfile.ZipFile`.
 
@@ -58,6 +83,14 @@ def open_odf(source: Source) -> zipfile.ZipFile:
         # BadZipFile/OSError, a corrupt central directory leaks
         # UnicodeDecodeError/ValueError from zipfile internals (fuzz
         # campaign 2026-12); every container failure is an OdfError.
+        head = _peek_head(source)
+        if head.startswith(b"<?xml") or head.startswith(b"<office"):
+            # Flat ODF is a real format — say so instead of claiming a
+            # corrupt container.
+            raise OdfError(
+                "flat ODF (single-file XML, e.g. .fodt) is not supported — "
+                "convert to a zipped .odt/.ods/.odp container"
+            ) from exc
         raise OdfError(f"not a valid ODF/ZIP container: {exc}") from exc
     raise OdfError(f"unsupported source type: {type(source).__name__}")
 

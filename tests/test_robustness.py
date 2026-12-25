@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
-from _build import odf_bytes, odt_xml
+from _build import odf_bytes, odp_xml, ods_xml, odt_xml
 
 import odfkit._zip as _zip_mod
 from odfkit import OdfError, extract
@@ -83,6 +83,34 @@ def test_corrupt_central_directory_utf8_is_odf_error() -> None:
     data[cd + 46 : cd + 46 + namelen] = b"\xff" * namelen  # invalid UTF-8 name
     with pytest.raises(OdfError, match="not a valid ODF/ZIP container"):
         extract(bytes(data))
+
+
+def test_template_containers_extract_via_structural_fallback() -> None:
+    # Templates carry *-template mimetypes absent from _MIME_KIND — the
+    # structural fallback must still detect the kind (verified against real
+    # LO .ott/.ots/.otp exports in the 2026-12 campaign).
+    doc = extract(odf_bytes("ott", odt_xml("<text:p>template body</text:p>")))
+    assert doc.kind == "odt"
+    assert doc.blocks[0].text == "template body"  # type: ignore[attr-defined]
+    assert extract(odf_bytes("ots", ods_xml('<table:table table:name="S"/>'))).kind == "ods"
+    assert extract(odf_bytes("otp", odp_xml(""))).kind == "odp"
+
+
+def test_flat_odf_gets_clear_error(tmp_path: Path) -> None:
+    # Flat ODF (.fodt/.fods/.fodp — single-file XML, no ZIP) is a real
+    # format odfkit does not support: the error must say so, not claim a
+    # corrupt container. Built from a real fixture's content.xml.
+    import zipfile
+
+    with zipfile.ZipFile(FIXTURES / "rich.odt") as zf:
+        content = zf.read("content.xml")
+    for source in (content, io.BytesIO(content)):
+        with pytest.raises(OdfError, match="flat ODF"):
+            extract(source)
+    flat_file = tmp_path / "doc.fodt"
+    flat_file.write_bytes(content)
+    with pytest.raises(OdfError, match="flat ODF"):
+        extract(flat_file)
 
 
 def test_unknown_elements_degrade() -> None:

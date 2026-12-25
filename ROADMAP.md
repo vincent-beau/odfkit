@@ -49,6 +49,13 @@ here, not into code).
 - [ ] Merge adjacent same-format runs (cosmetic: Markdown output shows
       `**a****b**` artifacts where LO emits many small formatted runs;
       content is correct, rendering is ugly).
+- [ ] Preserve list number formats: LO styles number some lists with
+      letters/Roman numerals ("A)", "i."); odfkit renders every ordered
+      list as "1." (content identical — campaign finding on the formula
+      spec doc's conformance lists).
+- [ ] Flat ODF support (`.fodt`/`.fods`/`.fodp` — single-file XML):
+      currently a clear `OdfError`; real support needs single-file
+      dispatch + automatic-styles wiring through `StyleResolver`.
 - [ ] Image/embedded-object placeholders (`![alt]`), comments,
       footnotes/endnotes — plan §1 out-of-scope list.
 

@@ -49,6 +49,7 @@ _MIME_KIND = {
 _OFFICE_BODY = q("office", "body")
 _OFFICE_SPREADSHEET = q("office", "spreadsheet")
 _OFFICE_TEXT = q("office", "text")
+_OFFICE_PRESENTATION = q("office", "presentation")
 _DRAW_PAGE = q("draw", "page")
 
 
@@ -71,6 +72,8 @@ def _detect_kind(zf: zipfile.ZipFile, content_root: ET.Element) -> str:
             return "ods"
         if body.find(_OFFICE_TEXT) is not None:
             return "odt"
+        if body.find(_OFFICE_PRESENTATION) is not None:
+            return "odp"
     if content_root.find(f".//{_DRAW_PAGE}") is not None:
         return "odp"
     raise OdfError("could not determine ODF document kind (unknown mimetype/structure)")
