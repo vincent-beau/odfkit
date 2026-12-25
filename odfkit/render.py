@@ -160,9 +160,9 @@ def _slide_md(slide: Slide) -> str:
     parts: list[str] = []
     title = slide.title or f"Slide {slide.index + 1}"
     parts.append(f"## {title}")
-    for line in slide.body:
-        if line.strip():
-            parts.append(line)
+    body = _blocks_md(slide.body)
+    if body:
+        parts.append(body)
     if slide.notes:
         parts.append(f"*Notes: {slide.notes}*")
     return "\n\n".join(parts)
@@ -236,7 +236,9 @@ def to_text(doc: Document) -> str:
         for s in doc.slides:
             title = s.title or f"Slide {s.index + 1}"
             parts.append(title)
-            parts.extend(line for line in s.body if line.strip())
+            body = _blocks_text(s.body)
+            if body:
+                parts.append(body)
             if s.notes:
                 parts.append(f"Notes: {s.notes}")
     return "\n\n".join(p for p in parts if p)

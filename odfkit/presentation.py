@@ -10,17 +10,28 @@ style/class heuristics. Speaker notes come from two shapes:
 
 Field placeholders (``<text:page-number>`` whose content is the literal
 ``<numéro>``/``<number>`` display string) are never content and are skipped.
-This is deliberately simple — table cells and list nesting inside slides are
-flattened to body lines (the Slide model is strings-only).
+
+Slide bodies use the block model: the same writer machinery that processes
+``office:text`` runs inside the drawing containers (frames, text boxes, custom
+shapes), so tables become :class:`~odfkit._blocks.Table` blocks, nested lists
+keep their levels, ``text:h`` is no longer dropped, and run formatting
+(bold/italic/links) survives. Title and notes remain plain strings.
 """
 
 from __future__ import annotations
 
 from xml.etree import ElementTree as ET
 
-from ._blocks import Document, Slide
+from ._blocks import Block, Document, Slide, Table
 from ._namespaces import q
 from ._styles import StyleResolver
+from .writer import (
+    _BLOCK_LOCAL,
+    _INDEX_CONTAINER_LOCALS,
+    _TEXT_INDEX_TITLE,
+    _local,
+    _process_block,
+)
 
 __all__ = ["extract_odp"]
 
@@ -105,6 +116,42 @@ def _frame_text(frame: ET.Element) -> str:
     return " ".join(t for t in ("".join(p.itertext()).strip() for p in frame.iter(_TEXT_P)) if t)
 
 
+def _slide_blocks(page: ET.Element, resolver: StyleResolver, skip: frozenset[int]) -> list[Block]:
+    """Body blocks of one slide.
+
+    Walks the page tree, recursing through the drawing containers (frames,
+    text boxes, custom shapes, groups) and delegating block-level elements to
+    the writer's processor — the same machinery that handles ``office:text`` —
+    so tables, nested lists and run formatting survive instead of flattening.
+    Elements in *skip* (the notes section) are not visited.
+    """
+    blocks: list[Block] = []
+
+    def walk(el: ET.Element) -> None:
+        for child in el:
+            if id(child) in skip:
+                continue
+            tag = child.tag
+            if (
+                _local(tag) in _BLOCK_LOCAL
+                or _local(tag) in _INDEX_CONTAINER_LOCALS
+                or tag == _TEXT_INDEX_TITLE
+            ):
+                _process_block(child, resolver, blocks, 0)
+            else:
+                walk(child)
+
+    walk(page)
+    return blocks
+
+
+def _block_text(block: Block) -> str:
+    """Plain text of a paragraph-like block (``""`` for tables)."""
+    if isinstance(block, Table):
+        return ""
+    return "".join(run.text for run in block.runs).strip()
+
+
 def extract_odp(content_root: ET.Element, resolver: StyleResolver) -> Document:
     """Extract an ODP :class:`Document` (best-effort) from ``content.xml``."""
     slides: list[Slide] = []
@@ -120,10 +167,14 @@ def extract_odp(content_root: ET.Element, resolver: StyleResolver) -> Document:
             continue
         skip = _notes_section_ids(page)
         notes = _notes_from_section(page)
-        lines = _page_lines(page, skip)
+        blocks = _slide_blocks(page, resolver, skip)
         title = _find_title(page, resolver, skip)
-        body = [ln for ln in lines if ln != title]
+        if title is not None:
+            # The title's own paragraph(s) are the title, not body — drop
+            # blocks whose text equals it (same rule as the old strings-only
+            # walk; other content is never dropped for matching).
+            blocks = [b for b in blocks if _block_text(b) != title]
         # Index counts slides, not raw pages — skipped notes pages must not
         # create gaps (the renderer's "Slide N" fallback reads this).
-        slides.append(Slide(index=len(slides), title=title, body=body, notes=notes))
+        slides.append(Slide(index=len(slides), title=title, body=blocks, notes=notes))
     return Document(kind="odp", slides=slides)

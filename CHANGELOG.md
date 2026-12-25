@@ -25,6 +25,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Cost: one extra linear expat pass per XML part (50k-row sheet:
     1.5 s → 2.2 s, RSS unchanged).
 
+### Changed
+
+- **Slide bodies are structured** (block-model extension; closes the ROADMAP
+  "ODP slide fidelity" item): `Slide.body` is now `list[Block]` instead of
+  `list[str]`. Tables inside slides become `Table` blocks (Markdown pipe
+  tables / tab-separated text), nested lists keep their `ListItem` levels,
+  `text:h` inside slides is no longer dropped (the old strings-only walk
+  iterated `text:p` only — a never-lose-text gap), and run formatting
+  (bold/italic/links) survives inside slides. `Slide.title` / `Slide.notes`
+  remain plain strings; title detection stays frame-heuristic. Pre-1.0
+  breaking model change — no external consumers yet. The ODP walk delegates
+  to the writer's block machinery, so slide tables inherit the repeat-expansion
+  budget and slide text inherits the attribute clamps.
+
 ### Added
 
 - **Real-world validation harness** (`tests/realworld/`): corpus builder
@@ -84,11 +98,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   corrupt-container path (bad zip headers, corrupt deflate streams, corrupt
   central directories, broken XML encoding declarations) converts to
   `OdfError` — verified by the fuzz gate.
-- **Test suite**: 82 tests — golden Markdown against LibreOffice-generated
+- **Test suite**: 85 tests — golden Markdown against LibreOffice-generated
   fixtures (schema-validated with the TDF ODF Validator via
   `tests/validate_fixtures.sh`), synthetic edge-case builders
   (`tests/_build.py`), ODP heuristic coverage (titles, both notes shapes,
-  field placeholders, slide index continuity), tracked-changes / TOC /
+  field placeholders, slide index continuity) plus slide-fidelity
+  regressions (table blocks, nested-list levels, heading/link/bold
+  survival), tracked-changes / TOC /
   index-family / list-header / header-rows / metadata-leak regressions
   found by real-world testing, repeat-bomb + large-literal-table
   regressions, container-boundary leak regressions, hostile-input

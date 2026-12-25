@@ -47,11 +47,21 @@ _OFFICE_TEXT = q("office", "text")
 # than drop). Kept small on purpose.
 _BLOCK_LOCAL = frozenset({"p", "h", "list", "table", "section"})
 
-# Inline subtrees that are metadata, never prose: object/image descriptions
-# (svg:desc/svg:title — 3316 "formula"/"Figure N" leaks in the corpus alone)
-# and comments (office:annotation — author/date/body would land mid-sentence).
+# Inline subtrees that are metadata or display placeholders, never prose:
+# object/image descriptions (svg:desc/svg:title — 3316 "formula"/"Figure N"
+# leaks in the corpus alone), comments (office:annotation — author/date/body
+# would land mid-sentence), and page-number/page-count fields (their content
+# is the literal "<number>" display string — ODP footers/notes carry them).
 # Their tails still belong to the flow and are kept.
-_SKIP_INLINE_SUBTREES = frozenset({q("svg", "desc"), q("svg", "title"), q("office", "annotation")})
+_SKIP_INLINE_SUBTREES = frozenset(
+    {
+        q("svg", "desc"),
+        q("svg", "title"),
+        q("office", "annotation"),
+        q("text", "page-number"),
+        q("text", "page-count"),
+    }
+)
 
 # Generated-index containers (ODF spec §19): table of contents, table/object
 # lists, bibliography. All share the shape  <container> → *-source /

@@ -43,9 +43,12 @@ here, not into code).
       text boxes, notes on every slide) validated the extractor and found
       the notes/field-placeholder bugs, now fixed + pinned. Remaining
       best-effort gaps became the item below.
-- [ ] **ODP slide fidelity**: tables and list nesting inside slides flatten
-      to body lines (the Slide model is strings-only); per-slide tables /
-      structured bodies would need a block-model extension.
+- [x] **ODP slide fidelity** — done 2026-12: `Slide.body` is now
+      `list[Block]` (the writer's block machinery runs inside slides'
+      drawing containers): tables become `Table` blocks, nested lists keep
+      their levels, `text:h` in slides is no longer dropped, and run
+      formatting (bold/italic/links) survives. Title/notes remain strings;
+      title detection stays heuristic (frame class/style name).
 - [ ] Merge adjacent same-format runs (cosmetic: Markdown output shows
       `**a****b**` artifacts where LO emits many small formatted runs;
       content is correct, rendering is ugly).

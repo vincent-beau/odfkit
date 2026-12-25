@@ -119,11 +119,17 @@ class Sheet:
 
 @dataclass
 class Slide:
-    """One presentation slide (``<draw:page>`` in an ``.odp``)."""
+    """One presentation slide (``<draw:page>`` in an ``.odp``).
+
+    *body* carries the same block model as a document body: tables inside
+    slides become :class:`Table` blocks, nested lists keep their levels, and
+    run formatting survives. *title* and *notes* stay plain strings (title
+    comes from frame heuristics, notes are joined prose).
+    """
 
     index: int
     title: str | None = None
-    body: list[str] = field(default_factory=list)
+    body: list[Block] = field(default_factory=list)
     notes: str | None = None
 
 

@@ -102,8 +102,10 @@ tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
   (template mimetypes fall through to structural detection). **Flat ODF**
   (`.fodt`/`.fods`/`.fodp` — single-file XML) is not supported: a clear
   `OdfError` says to convert to the zipped form.
-- **ODP slides** are strings-only: table cells and list items inside slides
-  flatten to body lines (no per-slide tables/nesting in the block model).
+- **ODP slides** carry the full block model: tables inside slides become
+  tables, nested lists keep their levels, and run formatting (bold/italic/
+  links) survives. `Slide.title`/`Slide.notes` stay plain strings, and title
+  detection is heuristic (frame class/style name).
 - **Large tables**: the DoS budget counts repeat-expansion only — literal
   cells are bounded by the 512 MiB part-size cap, so genuine big sheets
   (50k rows verified) extract fully; repeat-bombs still degrade gracefully.
@@ -127,7 +129,7 @@ tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 82 tests, ~2 s
+pytest                                # 85 tests, ~2 s
 ruff check odfkit/ tests/ contrib/ && ruff format odfkit/ tests/ contrib/
 mypy                                  # strict, odfkit/ only
 tests/make_fixtures.sh                # regenerate fixtures (needs soffice)
