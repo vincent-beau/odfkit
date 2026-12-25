@@ -91,6 +91,35 @@ def test_notes_before_first_slide_is_dropped() -> None:
     assert doc.slides[0].notes is None
 
 
+def test_inline_notes_section_and_field_placeholders() -> None:
+    # Real-world regression (2026-12 phase 2, LibreOffice 26.8 deck): modern
+    # LO puts speaker notes in a <presentation:notes> CHILD of the slide page
+    # (not a separate page), and page-number placeholders carry the literal
+    # display text ("<numéro>") inside <text:page-number> field elements —
+    # neither is slide content.
+    pages = (
+        "<draw:page>"
+        '<draw:frame presentation:class="title"><text:p>Quarterly</text:p></draw:frame>'
+        "<draw:frame><text:p>Revenue is up</text:p></draw:frame>"
+        '<draw:frame presentation:class="page-number"><text:p>'
+        "<text:span><text:page-number>&lt;number&gt;</text:page-number></text:span>"
+        "</text:p></draw:frame>"
+        "<presentation:notes>"
+        '<draw:frame presentation:class="notes"><text:p>Ask about margins.</text:p></draw:frame>'
+        '<draw:frame presentation:class="page-number"><text:p>'
+        "<text:page-number>&lt;numéro&gt;</text:page-number>"
+        "</text:p></draw:frame>"
+        "</presentation:notes>"
+        "</draw:page>"
+    )
+    doc = extract(odf_bytes("odp", odp_xml(pages)))
+    assert len(doc.slides) == 1
+    s = doc.slides[0]
+    assert s.title == "Quarterly"
+    assert s.body == ["Revenue is up"]  # notes + field placeholders excluded
+    assert s.notes == "Ask about margins."
+
+
 def test_markdown_and_text_rendering() -> None:
     pages = _page(
         None,
