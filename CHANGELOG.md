@@ -10,10 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Real-world validation harness** (`tests/realworld/`): corpus builder
   (official ODF TC documents + LibreOffice-converted feature docs),
-  no-crash/no-hang sweep, and a LibreOffice text-export oracle
-  cross-check. Campaign result: 116 real files, 0 failures, 0 hangs,
-  every oracle miss explained (locale display formats, LO formula
-  localization, revision markup).
+  no-crash/no-hang sweep, a LibreOffice text-export oracle cross-check,
+  and deterministic mutation fuzzing (`fuzz.py`, byte-level + re-muxed
+  XML mutations). Campaign result: 122 real files (TC docs, LO feature
+  docs, a text-heavy pptx→ODP deck, odfpy-/pandoc-written files, a
+  CJK/RTL/emoji torture doc, a 50k-row sheet) with 0 failures and 0
+  hangs; 22,000 fuzz cases with 0 contract violations. The campaign found
+  and fixed: 4 ODT extraction bugs (phase 1), ODP notes/field-placeholder
+  handling, repeat-budget truncation of legitimate big sheets, and 4
+  corrupt-container exception leaks (all pinned by regression tests).
 - **Upstream contribution artifact** (`contrib/odf_processor.py`): drop-in
   `DocumentProcessor` for nextcloud-mcp-server (priority 12 — fills the
   no-Collabora ODF gap without shadowing Collabora), simulated against a
@@ -32,25 +37,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   percentage/currency/date/time/boolean), cached formula results
   (`office:value`, never evaluated), merged (covered) cells, LibreOffice
   trailing-padding collapse, used-range trim.
-- **ODP extraction** (best-effort): slides, titles, body text,
-  speaker-notes heuristic; slide indices count slides (notes pages never
-  create index gaps). Unit-tested on synthetic decks; still unvalidated
-  against real LibreOffice-generated decks.
+- **ODP extraction** (best-effort): slides, titles, body text, speaker
+  notes in both LibreOffice shapes (modern inline `presentation:notes`
+  sections and legacy notes pages — never leaking into slide bodies);
+  `<text:page-number>`/`<text:page-count>` field placeholders excluded;
+  slide indices count slides (notes pages never create index gaps).
+  Validated against a real text-heavy LO-generated deck + ODF TC decks.
 - **Renderers**: Markdown (pipe tables with escaped cells, grouped lists,
   level-indented nesting), plain text (tab-separated tables), JSON
   (block-model round-trip via `dataclasses.asdict`).
 - **CLI**: `odfkit FILE [-f md|text|json] [-o OUT]`; exit 0 / 2 (broken
   input → stderr message).
 - **DoS guards**: per-table/sheet cell budget for repeat-expansion
-  (`odfkit/_limits.py`, realized threat: docling#5485), 512 MiB per-part
-  decompressed cap, `RecursionError` → `OdfError` contract.
-- **Test suite**: 61 tests — golden Markdown against LibreOffice-generated
+  (`odfkit/_limits.py`, realized threat: docling#5485) — the budget counts
+  *expanded* cells only, so legitimate large files (50k rows verified) are
+  never truncated; literal cells are bounded by the 512 MiB per-part
+  decompressed cap instead. `RecursionError` → `OdfError` contract; every
+  corrupt-container path (bad zip headers, corrupt deflate streams, corrupt
+  central directories, broken XML encoding declarations) converts to
+  `OdfError` — verified by the fuzz gate.
+- **Test suite**: 67 tests — golden Markdown against LibreOffice-generated
   fixtures (schema-validated with the TDF ODF Validator via
   `tests/validate_fixtures.sh`), synthetic edge-case builders
-  (`tests/_build.py`), ODP heuristic coverage (titles, notes pages, slide
-  index continuity), tracked-changes / TOC / HTML-import regressions found
-  by real-world testing, repeat-bomb regression, 1000-row perf smoke,
-  broken/missing/unknown-part degradation, CLI exit codes, upstream-adapter
-  integration simulation.
+  (`tests/_build.py`), ODP heuristic coverage (titles, both notes shapes,
+  field placeholders, slide index continuity), tracked-changes / TOC /
+  HTML-import regressions found by real-world testing, repeat-bomb +
+  large-literal-table regressions, container-boundary leak regressions,
+  1000-row perf smoke, broken/missing/unknown-part degradation, CLI exit
+  codes, upstream-adapter integration simulation.
 - **CI**: GitHub Actions, Python 3.10–3.13, ruff + mypy strict + pytest +
   zero-dependency check.

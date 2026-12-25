@@ -63,22 +63,26 @@ Exit codes: `0` success, `2` broken/unreadable input (message on stderr).
 |---|---|---|---|
 | `.odt` | `odt` | ✅ | Headings (incl. HTML-import style chains), ordered/bullet lists incl. nesting (incl. unstyled nested lists), tables (merged cells counted, nested tables), rendered tables of content, tracked changes as the "accept all changes" view, bold/italic/strikethrough runs, hyperlinks, line breaks, tabs, sections, document title |
 | `.ods` | `ods` | ✅ | All sheets, value-type dispatch (string/float/percentage/currency/date/time/boolean), cached formula results, merged (covered) cells, LibreOffice padding collapse, used-range trim |
-| `.odp` | `odp` | ⚠️ best-effort | Slides, titles, body text, speaker-notes heuristic — validated against ODF TC test decks (graphics-heavy); text-heavy decks still unproven |
+| `.odp` | `odp` | ⚠️ best-effort | Slides, titles, body text, speaker notes (both LibreOffice shapes: inline `presentation:notes` sections and legacy notes pages); field placeholders (`<numéro>`) excluded. Validated against a real text-heavy LO-generated deck + ODF TC test decks; slide tables/lists flatten to body lines |
 
 ## Real-world validation
 
-The extractor is tested against **116 real files** (official ODF TC documents
+The extractor is tested against **122 real files** (official ODF TC documents
 — spec parts, committee drafts, tracked-changes variants, feature test files —
-plus LibreOffice-converted HTML/DOCX/RTF/XLSX/CSV feature docs): zero
-unhandled exceptions, zero hangs (slowest 1.4 s), and a LibreOffice
-text-export oracle cross-check with every miss explained (locale display
-formats, LO formula localization, revision markup — see
-`tests/realworld/oracle.py`). Reproduce with:
+plus LibreOffice-converted HTML/DOCX/RTF/XLSX/CSV feature docs) and a
+phase-2 corpus of **unseen generators** (a text-heavy python-pptx→ODP deck,
+odfpy-written ODT/ODS, pandoc-written ODT, CJK/RTL/emoji torture doc, a
+50k-row spreadsheet): zero unhandled exceptions, zero hangs (slowest 2.1 s),
+a LibreOffice text-export oracle cross-check with every miss explained
+(locale display formats, LO formula localization, revision markup — see
+`tests/realworld/oracle.py`), and **22,000 deterministic mutation-fuzz cases**
+with zero contract violations. Reproduce with:
 
 ```bash
 tests/realworld/make_corpus.sh   # download odf-tc + generate feature docs
 tests/realworld/sweep.py         # no-crash / no-hang gate over the corpus
 tests/realworld/oracle.py file.odt [...]   # LO text-export cross-check
+tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
 ```
 
 ## Known limitations (v1)
@@ -91,7 +95,13 @@ tests/realworld/oracle.py file.odt [...]   # LO text-export cross-check
   `text:tracked-changes` side table is never walked).
 - **Headers/footers, footnotes/endnotes, images, embedded objects, charts**:
   not extracted (no placeholders in v1); TOC entries *are* extracted as plain
-  paragraphs.
+  paragraphs. Footnote *text* flows inline where the generator put it (pandoc
+  appends it at document end).
+- **ODP slides** are strings-only: table cells and list items inside slides
+  flatten to body lines (no per-slide tables/nesting in the block model).
+- **Large tables**: the DoS budget counts repeat-expansion only — literal
+  cells are bounded by the 512 MiB part-size cap, so genuine big sheets
+  (50k rows verified) extract fully; repeat-bombs still degrade gracefully.
 - **Nested tables** are flattened to text inside the parent cell (Markdown
   has no nested tables); the block model keeps them nested for JSON consumers.
 - **Formatting**: bold/italic/strikethrough (via character-style inheritance)
@@ -109,7 +119,7 @@ tests/realworld/oracle.py file.odt [...]   # LO text-export cross-check
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 61 tests, ~0.2 s
+pytest                                # 67 tests, ~1.7 s
 ruff check odfkit/ tests/ contrib/ && ruff format odfkit/ tests/ contrib/
 mypy                                  # strict, odfkit/ only
 tests/make_fixtures.sh                # regenerate fixtures (needs soffice)

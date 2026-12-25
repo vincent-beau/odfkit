@@ -8,9 +8,14 @@ here, not into code).
 
 - [x] **LibreOffice text oracle cross-check** — done 2026-12:
       `tests/realworld/oracle.py` (soffice txt/csv export comparison,
-      normalized) + `sweep.py` no-crash gate; campaign over 116 real files
-      (odf-tc official documents + LO-converted feature docs), every miss
-      explained. Keep the harness running for upstream-facing changes.
+      normalized) + `sweep.py` no-crash gate; campaigns over 122 real files
+      (odf-tc official documents, LO-converted feature docs, phase-2
+      unseen-generator corpus), every miss explained. Keep the harness
+      running for upstream-facing changes.
+- [x] **Mutation fuzzing** — done 2026-12: `tests/realworld/fuzz.py`
+      (deterministic seeds; byte-level + re-muxed XML mutations).
+      22k cases, 0 contract violations after fixing the 4 leak classes it
+      found; pinned by `tests/test_robustness.py` boundary regressions.
 - [x] **Real-world corpus import (ODF TC)** — done 2026-12:
       `tests/realworld/make_corpus.sh` downloads the odf-tc documents at
       runtime (never committed; provenance noted in the script). The
@@ -33,9 +38,14 @@ here, not into code).
 - [ ] **Change-tracking exposure**: v1 extracts the "accept all changes"
       view (insertions kept, deletions + comments dropped — pinned by test).
       Surfacing deletions/insertions as distinct blocks is a future option.
-- [ ] ODP hardening against **text-heavy** real decks (stretch goal, plan
-      M4 — validated against ODF TC test decks, which are graphics-heavy;
-      a text-heavy LibreOffice-generated deck is still unproven).
+- [x] ODP hardening against **text-heavy** real decks — done 2026-12
+      (phase 2): a python-pptx→LO→ODP deck (titles, nested bullets, table,
+      text boxes, notes on every slide) validated the extractor and found
+      the notes/field-placeholder bugs, now fixed + pinned. Remaining
+      best-effort gaps became the item below.
+- [ ] **ODP slide fidelity**: tables and list nesting inside slides flatten
+      to body lines (the Slide model is strings-only); per-slide tables /
+      structured bodies would need a block-model extension.
 - [ ] Merge adjacent same-format runs (cosmetic: Markdown output shows
       `**a****b**` artifacts where LO emits many small formatted runs;
       content is correct, rendering is ugly).
@@ -47,6 +57,9 @@ here, not into code).
 - [ ] Streaming/iterparse path if huge-file support is ever required (current:
       in-memory read with a 512 MiB per-part cap, `_zip.py`).
 - [ ] Budget tuning: `MAX_EXPANDED_CELLS` (100k per table/sheet, `_limits.py`)
-      is flat; per-document or caller-configurable budgets if legitimate
-      oversized sheets appear in the wild.
+      counts repeat-expansion only since the phase-2 campaign (literal cells
+      are bounded by the part-size cap — a real 50k-row sheet proved the old
+      flat counting truncated legitimate data). Remaining: per-document or
+      caller-configurable budgets if expansion-heavy legitimate documents
+      ever appear.
 - [ ] `lxml` accelerated parse path (same API) for large documents.
