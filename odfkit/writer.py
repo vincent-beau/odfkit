@@ -30,6 +30,9 @@ _TEXT_S = q("text", "s")
 _TEXT_TAB = q("text", "tab")
 _TEXT_LINE_BREAK = q("text", "line-break")
 _TEXT_SECTION = q("text", "section")
+_TEXT_TOC = q("text", "table-of-content")
+_TEXT_INDEX_BODY = q("text", "index-body")
+_TEXT_INDEX_TITLE = q("text", "index-title")
 _TABLE = q("table", "table")
 _TABLE_ROW = q("table", "table-row")
 _TABLE_CELL = q("table", "table-cell")
@@ -104,10 +107,19 @@ def _process_block(
     """Handle one block-level element, appending the resulting block(s)."""
     tag = elem.tag
     if tag == _TEXT_P:
-        if resolver.is_title_style(elem.get(q("text", "style-name"))):
+        style_name = elem.get(q("text", "style-name"))
+        if resolver.is_title_style(style_name):
             blocks.append(Heading(level=1, runs=_paragraph_runs(elem, resolver)))
         else:
-            blocks.append(Paragraph(runs=_paragraph_runs(elem, resolver)))
+            # A text:p can be a heading when its style chain is a heading
+            # style (LO's HTML import writes <h1> this way). '#' marks the
+            # heading, so like the text:h path the runs stay unformatted.
+            lvl = resolver.paragraph_heading_level(style_name)
+            if lvl is not None:
+                plain = {"bold": False, "italic": False, "strikethrough": False}
+                blocks.append(Heading(level=lvl, runs=_inline_runs(elem, plain, resolver, None)))
+            else:
+                blocks.append(Paragraph(runs=_paragraph_runs(elem, resolver)))
     elif tag == _TEXT_H:
         # Headings are emphasised by the '#' marker, so do NOT also apply the
         # heading style's paragraph-level bold/italic (would give '# **x**').
@@ -124,7 +136,28 @@ def _process_block(
         blocks.append(_walk_table(elem, resolver))
     elif tag == _TEXT_SECTION or _local(tag) in _BLOCK_LOCAL:
         _walk_into(elem, resolver, blocks, depth)
+    elif tag == _TEXT_TOC:
+        _walk_toc(elem, resolver, blocks)
+    elif tag == _TEXT_INDEX_TITLE:
+        # Rendered TOC title: a text container (its text may sit directly
+        # on the element or inside child <text:p> elements).
+        base = resolver.char_format(elem.get(q("text", "style-name")))
+        blocks.append(Paragraph(runs=_inline_runs(elem, base, resolver, None)))
     # else: ignorable (metadata, binary-data, unknown inline) — skip.
+
+
+def _walk_toc(toc_elem: ET.Element, resolver: StyleResolver, blocks: list[Block]) -> None:
+    """Extract a rendered table of contents: its title and entry paragraphs.
+
+    The ``*-source`` / ``*-template`` siblings define how entries are
+    generated — extracting them would duplicate the title text, so only the
+    rendered ``text:index-body`` / ``text:index-title`` children are walked.
+    """
+    for child in toc_elem:
+        if child.tag == _TEXT_INDEX_BODY:
+            _walk_into(child, resolver, blocks, 0)
+        elif child.tag == _TEXT_INDEX_TITLE:
+            _process_block(child, resolver, blocks, 0)
 
 
 def _walk_into(
@@ -149,8 +182,19 @@ def _walk_list(
                 # XML nesting depth is the floor and the fallback.
                 lvl = resolver.list_level(child.get(q("text", "style-name")))
                 level = max(depth, lvl - 1) if lvl is not None else depth
+                item_ordered = ordered
+                if style_name is None:
+                    # Generators (LO HTML import) omit text:style-name on
+                    # nested lists; the scheme then lives on the paragraph
+                    # style's list-style-name — the same signal LO itself
+                    # uses to number the items.
+                    lsn = resolver.list_style_for_paragraph(child.get(q("text", "style-name")))
+                    if lsn is not None:
+                        item_ordered = resolver.list_is_ordered(lsn, level + 1)
                 blocks.append(
-                    ListItem(level=level, ordered=ordered, runs=_paragraph_runs(child, resolver))
+                    ListItem(
+                        level=level, ordered=item_ordered, runs=_paragraph_runs(child, resolver)
+                    )
                 )
             elif child.tag == _TEXT_LIST:
                 _walk_list(child, resolver, blocks, depth + 1)
@@ -234,7 +278,9 @@ def extract_odt(
         if text is not None:
             _walk_into(text, resolver, blocks, 0)
         if meta_root is not None:
-            dc_title = meta_root.find(q("dc", "title"))
+            # dc:title lives under office:meta, NOT as a direct child of the
+            # document-meta root — a plain find() here never matched.
+            dc_title = meta_root.find(f".//{q('dc', 'title')}")
             if dc_title is not None:
                 dc_text = (dc_title.text or "").strip()
                 if dc_text:

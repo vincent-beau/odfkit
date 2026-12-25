@@ -163,6 +163,59 @@ class StyleResolver:
     def is_title_style(self, style_name: str | None) -> bool:
         return self.normalize(style_name).strip().lower() in _TITLE_NAMES
 
+    def paragraph_heading_level(self, style_name: str | None) -> int | None:
+        """Heading level encoded in a paragraph style's chain, else ``None``.
+
+        ``<text:p>`` elements can *be* headings when their style inherits from
+        a heading style (LibreOffice's HTML import represents ``<h1>`` as a
+        ``text:p`` whose parent is ``Heading_20_1``). Walks the
+        ``style:parent-style-name`` chain leaf-first, checking outline-level
+        attributes and the normalised name regex at each step — including
+        styles the document references but never defines.
+        """
+        seen: set[str] = set()
+        cur = style_name
+        while cur and cur not in seen:
+            seen.add(cur)
+            st = self.get_style(cur)
+            if st is not None:
+                dol = st.get(q("style", "default-outline-level"))
+                if dol and dol.isdigit():
+                    return int(dol)
+                pp = st.find(q("style", "paragraph-properties"))
+                if pp is not None:
+                    pol = pp.get(q("text", "outline-level"))
+                    if pol and pol.isdigit():
+                        return int(pol)
+            m = _HEADING_RE.match(self.normalize(cur))
+            if m:
+                return int(m.group(1))
+            if st is None:
+                return None  # undefined style: no parent to walk up to
+            cur = st.get(q("style", "parent-style-name"))
+        return None
+
+    def list_style_for_paragraph(self, style_name: str | None) -> str | None:
+        """The ``text:list-style`` a paragraph belongs to, via ``style:list-style-name``.
+
+        Walks the parent-style chain. Returns ``None`` when the paragraph is
+        not in a list. Needed because generators (LO's HTML import) emit
+        nested ``<text:list>`` elements *without* ``text:style-name`` — the
+        list scheme then lives only on the paragraph styles.
+        """
+        seen: set[str] = set()
+        cur = style_name
+        while cur and cur not in seen:
+            seen.add(cur)
+            st = self.get_style(cur)
+            if st is None:
+                return None
+            lsn = st.get(q("style", "list-style-name"))
+            if lsn:
+                return lsn
+            cur = st.get(q("style", "parent-style-name"))
+        return None
+
     def list_level(self, style_name: str | None) -> int | None:
         """1-based nesting level encoded in a list paragraph style's name.
 

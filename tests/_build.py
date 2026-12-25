@@ -20,6 +20,7 @@ FO = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
 XLINK = "http://www.w3.org/1999/xlink"
 DRAW = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
 PRESENTATION = "urn:oasis:names:tc:opendocument:xmlns:presentation:1.0"
+DC = "http://purl.org/dc/elements/1.1/"
 
 _MIME = {
     "odt": "application/vnd.oasis.opendocument.text",
@@ -33,7 +34,9 @@ _NSDECL = (
 )
 
 
-def odf_bytes(kind: str, content_xml: str, *, styles_xml: str | None = None) -> bytes:
+def odf_bytes(
+    kind: str, content_xml: str, *, styles_xml: str | None = None, meta_xml: str | None = None
+) -> bytes:
     """Build a minimal ODF container of *kind* as bytes."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
@@ -41,7 +44,18 @@ def odf_bytes(kind: str, content_xml: str, *, styles_xml: str | None = None) -> 
         zf.writestr("content.xml", content_xml)
         if styles_xml is not None:
             zf.writestr("styles.xml", styles_xml)
+        if meta_xml is not None:
+            zf.writestr("meta.xml", meta_xml)
     return buf.getvalue()
+
+
+def meta_xml(title: str) -> str:
+    """A spec-shaped ``meta.xml``: dc:title nested under ``office:meta``."""
+    return (
+        f'<office:document-meta xmlns:office="{OFFICE}" xmlns:dc="{DC}">'
+        f"<office:meta><dc:title>{title}</dc:title></office:meta>"
+        f"</office:document-meta>"
+    )
 
 
 def odt_xml(body_inner: str) -> str:

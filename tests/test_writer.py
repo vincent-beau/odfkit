@@ -7,9 +7,11 @@ if a change alters them, the diff must be explained (agents.md §5.2).
 
 from pathlib import Path
 
+from _build import meta_xml, odf_bytes, odt_xml
+
 from odfkit import extract
 from odfkit._blocks import Block, Heading, ListItem, Paragraph, Table
-from odfkit.render import to_markdown
+from odfkit.render import to_markdown, to_text
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -73,7 +75,7 @@ def test_edge_golden() -> None:
 def test_title_and_heading_levels() -> None:
     doc = extract(FIXTURES / "rich.odt")
     assert doc.kind == "odt"
-    assert doc.title == "Title Here"  # from meta.xml dc:title
+    assert doc.title == "Title Here"  # Title-paragraph fallback (rich.odt has no dc:title)
     headings = [b for b in doc.blocks if isinstance(b, Heading)]
     # Title style → level 1; "Heading One" → 1; "Heading Two" → 2.
     assert [h.level for h in headings] == [1, 1, 2]
@@ -148,3 +150,129 @@ def test_idempotent_and_equal() -> None:
     b = extract(FIXTURES / "rich.odt")
     assert to_markdown(a) == to_markdown(b)
     assert a == b  # dataclass equality, incl. nested blocks
+
+
+# ---------------------------------------------------------------------------
+# Regressions found by real-world corpus testing (odf-tc spec docs, LO
+# HTML-import output) — kept as synthetic tests so they stay fast.
+# ---------------------------------------------------------------------------
+def test_meta_title_nested_under_office_meta() -> None:
+    # dc:title lives under office:meta, NOT as a direct child of the
+    # document-meta root. A plain find() never matched, so every title
+    # silently came from the Title-paragraph fallback — and tracked LO docs
+    # (which start with a Title-styled "3" editing marker) got title="3".
+    content = odt_xml('<text:p text:style-name="Title">Body title para</text:p>')
+    doc = extract(odf_bytes("odt", content, meta_xml=meta_xml("Meta Title")))
+    assert doc.title == "Meta Title"  # meta wins over the Title paragraph
+
+
+def test_paragraph_with_heading_style_chain_is_heading() -> None:
+    # LO's HTML import writes <h1> as <text:p> whose style inherits from
+    # Heading_20_1 (the parent style may even be undefined).
+    content = odt_xml('<text:p text:style-name="P1">Top heading</text:p>')
+    styles = (
+        '<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">'
+        "<office:styles>"
+        '<style:style style:name="P1" style:family="paragraph"'
+        ' style:parent-style-name="Heading_20_1"/>'
+        "</office:styles></office:document-styles>"
+    )
+    doc = extract(odf_bytes("odt", content, styles_xml=styles))
+    assert isinstance(doc.blocks[0], Heading)
+    assert doc.blocks[0].level == 1
+    assert doc.blocks[0].text == "Top heading"
+    # ...and the same when the parent style is never defined at all.
+    content2 = odt_xml('<text:p text:style-name="Heading_20_3">Deep</text:p>')
+    doc2 = extract(odf_bytes("odt", content2))
+    assert isinstance(doc2.blocks[0], Heading)
+    assert doc2.blocks[0].level == 3
+
+
+def test_tracked_changes_give_accept_all_view() -> None:
+    # ODF change tracking: insertions stay inline (change-start/end markers);
+    # deletions move to the <text:tracked-changes> side table, referenced by
+    # <text:change change-id> markers in the body. Extraction is the
+    # "accept all changes" view: inserted text kept, deleted text and
+    # change-info comments dropped. (Found via the tracked ODF 1.4 spec
+    # docs — LO's own txt export shows the revision markup instead.)
+    content = odt_xml(
+        "<text:p>Version 1."
+        '<text:change text:change-id="c1"/>'
+        '<text:change-start text:change-id="c2"/>4'
+        '<text:change-end text:change-id="c2"/>'
+        "</text:p>"
+        "<text:tracked-changes>"
+        '<text:changed-region text:id="c1">'
+        "<text:deletion>"
+        '<office:change-info xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        "<dc:creator>Auditor</dc:creator>"
+        "<text:p>SECRET DELETED TEXT</text:p>"
+        "</office:change-info>"
+        "<text:p>OLDVALUE</text:p>"
+        "</text:deletion>"
+        "</text:changed-region>"
+        "</text:tracked-changes>"
+    )
+    doc = extract(odf_bytes("odt", content))
+    assert isinstance(doc.blocks[0], Paragraph)
+    assert doc.blocks[0].text == "Version 1.4"  # insertion kept
+    out = to_text(doc)
+    assert "SECRET DELETED TEXT" not in out  # deleted content dropped
+    assert "OLDVALUE" not in out
+    assert "Auditor" not in out  # change metadata dropped
+
+
+def test_table_of_content_title_and_entries_extracted() -> None:
+    # LO writes the rendered TOC in <text:table-of-content>; its
+    # *-source/*-template siblings are generation templates and must NOT
+    # duplicate the title text.
+    content = odt_xml(
+        '<text:table-of-content text:name="TOC1">'
+        "<text:table-of-content-source>"
+        "<text:index-title-template>Template Title</text:index-title-template>"
+        "</text:table-of-content-source>"
+        "<text:index-body>"
+        "<text:index-title><text:p>Table of Contents</text:p></text:index-title>"
+        "<text:p><text:a xlink:href='#anchor'>Chapter One</text:a></text:p>"
+        "</text:index-body>"
+        "</text:table-of-content>"
+    )
+    doc = extract(odf_bytes("odt", content))
+    texts = [getattr(b, "text", "") for b in doc.blocks]
+    assert "Table of Contents" in texts  # rendered title kept
+    assert "Template Title" not in texts  # generation template skipped
+    assert any("Chapter One" in t for t in texts)  # entry kept
+
+
+def test_unstyled_nested_list_uses_paragraph_list_style() -> None:
+    # LO's HTML import emits nested <text:list> WITHOUT text:style-name;
+    # the numbering scheme lives on the paragraph style's list-style-name
+    # (the same signal LO itself uses). Without this, nested ordered lists
+    # rendered as bullets.
+    styles = (
+        '<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">'
+        "<office:styles>"
+        '<text:list-style style:name="L2">'
+        '<text:list-level-style-number text:level="1"/>'
+        '<text:list-level-style-number text:level="2"/>'
+        "</text:list-style>"
+        '<style:style style:name="P4" style:family="paragraph" style:list-style-name="L2"/>'
+        "</office:styles></office:document-styles>"
+    )
+    content = odt_xml(
+        '<text:list text:style-name="L2">'
+        "<text:list-item><text:p text:style-name='P4'>first</text:p>"
+        "<text:list>"  # no style-name — the HTML-import shape
+        "<text:list-item><text:p text:style-name='P4'>nested</text:p></text:list-item>"
+        "</text:list>"
+        "</text:list-item></text:list>"
+    )
+    doc = extract(odf_bytes("odt", content, styles_xml=styles))
+    items = [b for b in doc.blocks if isinstance(b, ListItem)]
+    assert [(i.text, i.level, i.ordered) for i in items] == [
+        ("first", 0, True),
+        ("nested", 1, True),
+    ]
