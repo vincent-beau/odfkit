@@ -16,10 +16,29 @@ campaign against 116 real files):
   text, which is the more faithful choice.
 - List-marker vocabulary: LO numbers some lists with letters ("A)", "b.")
   per list style; odfkit renders every ordered list as "1." (content
-  identical — preserving number formats is a ROADMAP item).
+  identical — preserving number formats is a ROADMAP item). Stripped by
+  ``LIST_MARKER``; the stripped content must still be found to count.
+  The same vocabulary surfaces as bare outline numbers with no text
+  ("19.381  ") for headings in large spec docs, and mid-line when LO
+  merges a table cell with numbered list items onto one export line
+  ("Figure 3: <tab> 10 attribute draw:end-guide ...") — anchored
+  stripping cannot catch those; the content is on both sides.
+- Figure/entry numbers are ``text:sequence`` fields: odfkit renders the
+  cached value stored in the ODF; LO recomputes them at export (numbers
+  may differ between the two, text never does).
 - Tracked-changes docs: LO's txt export shows revision markup (deleted +
-  inserted text concatenated); odfkit extracts the "accept all changes"
-  view (insertions kept, deletions and change comments dropped).
+  inserted text concatenated, deleted text visible); odfkit extracts the
+  "accept all changes" view (insertions kept, deletions and change comments
+  dropped).
+- Table flattening: LO's txt export joins table/nested-table cells in its
+  own order (e.g. a nested header renders "Pattern Example Meaning" where
+  odfkit's flatten yields "Pattern Example UI Exchange Meaning"); cell
+  content is preserved on both sides, ordering differs.
+- Empty-text hyperlinks: LO's txt export prints the ``xlink:href`` of a
+  link with no visible text (title-page boilerplate URLs); odfkit's model
+  is text-first, so such targets render as nothing (ROADMAP item).
+- Formula objects render as ``()`` in LO's export (the ODF stores no text
+  for them); embedded objects/formulas are out of v1 scope.
 - Header/footer text, footnotes/endnotes and TOC page-number fields differ
   by design (v1 scope; see ROADMAP).
 
@@ -45,14 +64,21 @@ from odfkit.render import to_text  # noqa: E402
 WS = re.compile(r"\s+")
 # LO export artifacts that are not content: BOM, bullet glyphs, and literal
 # list markers / auto-numbers (Markdown renumbers automatically: "1." is
-# correct). Letter markers ("A)", "b.") and multi-level numbers ("1.1)",
-# "2.2.1)") too — LO's numbering vocabulary is style-derived and rendered
-# into the export, while the ODF stores no numbering text (odfkit keeps
-# structure via Heading/ListItem blocks; preserving LO's number formats is
-# a ROADMAP item). Stripping only widens leniency for cosmetic prefixes:
-# a stripped line must still be found in odfkit's output to count.
+# correct). Also LO's style-derived numbering vocabulary: letter markers
+# ("A)", "b."), hierarchical numbers ("1.1)", "2.2.1)", "F.2)"), parenthesized
+# markers ("(1)", "(C1)"), and appendix prefixes ("Appendix A.1 ") — none of
+# these is stored as text in the ODF (odfkit keeps structure via
+# Heading/ListItem blocks; preserving LO's number formats is a ROADMAP item).
+# Stripping only widens leniency for cosmetic prefixes: a stripped line must
+# still be found in odfkit's output to count.
 BOM = "\ufeff"
-LIST_MARKER = re.compile(r"^(?:[•◦▪○●‣∙\-–]\s+|\d+(?:\.\d+)*[.)]?\s+|[A-Za-z]+[.)]\s+)")
+LIST_MARKER = re.compile(
+    r"^(?:[•◦▪○●‣∙\-–]\s+"
+    r"|\d+(?:\.\d+)*[.)]?\s+"
+    r"|Appendix\s+[A-Z](?:\.\d+)?\s+"
+    r"|[A-Za-z]+(?:\.[0-9]+)*[.)]\s+"
+    r"|\([A-Za-z0-9]+\)\s+)"
+)
 # A line that is *only* bullet glyphs (LO exports empty list items as "•"):
 # no information on either side — drop instead of counting it as a miss.
 ONLY_MARKER = re.compile(r"^[•◦▪○●‣∙\-\s]+$")

@@ -58,6 +58,10 @@ here, not into code).
       dispatch + automatic-styles wiring through `StyleResolver`.
 - [ ] Image/embedded-object placeholders (`![alt]`), comments,
       footnotes/endnotes — plan §1 out-of-scope list.
+- [ ] Empty-text hyperlink targets: a link whose visible text is empty
+      (title-page boilerplate URLs) renders as nothing in text output;
+      LO's own export prints the href. Consider emitting the target when
+      the run text is empty (oracle campaign finding).
 
 ## Robustness & performance
 
