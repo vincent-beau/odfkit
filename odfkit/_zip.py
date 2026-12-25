@@ -1,0 +1,106 @@
+"""Safe access to the ODF ZIP container.
+
+An ODF file is a ZIP archive. This module opens it from a path or bytes, reads
+individual XML parts with a decompression-size guard (zip-bomb protection), and
+parses XML with clean error handling.
+
+Failure policy (``agents.md`` §2 rule 2): a *genuinely broken* container (not a
+ZIP, missing/unparseable ``content.xml``, absurd part size) raises
+:class:`OdfError` with a clear message. Malformed *optional* parts are the
+caller's call to skip — see :func:`parse_xml`, which raises ``OdfError`` so the
+extractor can catch it per-part and continue.
+"""
+
+from __future__ import annotations
+
+import io
+import zipfile
+from pathlib import Path
+from typing import TypeAlias
+from xml.etree import ElementTree as ET
+
+__all__ = ["OdfError", "open_odf", "read_part", "parse_xml"]
+
+# Refuse absurdly large decompressed parts (zip-bomb guard). Generous: a real
+# content.xml can be tens of MB. ``shortcut:`` in-memory read, not streaming —
+# upgrade to an iterparse/streaming path if huge-file support is ever required.
+MAX_PART_UNCOMPRESSED = 512 * 1024 * 1024  # 512 MiB
+
+_ChunkSize = 65536
+
+Source: TypeAlias = str | Path | bytes | bytearray | io.BytesIO
+
+
+class OdfError(Exception):
+    """Raised for a genuinely broken ODF container, with a clear message.
+
+    This is the *only* exception type :func:`odfkit.extract` is documented to
+    raise for malformed input; callers (e.g. the MCP adapter) catch it to report
+    degradation rather than crash.
+    """
+
+
+def open_odf(source: Source) -> zipfile.ZipFile:
+    """Open an ODF file from a path or bytes; return the :class:`~zipfile.ZipFile`.
+
+    The caller owns the ZipFile (use it as a context manager). Raises
+    :class:`OdfError` if *source* is not a readable ZIP container.
+    """
+    try:
+        if isinstance(source, (str, Path)):
+            return zipfile.ZipFile(source)
+        if isinstance(source, (bytes, bytearray)):
+            return zipfile.ZipFile(io.BytesIO(bytes(source)))
+        if isinstance(source, io.BytesIO):
+            source.seek(0)
+            return zipfile.ZipFile(source)
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise OdfError(f"not a valid ODF/ZIP container: {exc}") from exc
+    raise OdfError(f"unsupported source type: {type(source).__name__}")
+
+
+def read_part(zf: zipfile.ZipFile, name: str) -> bytes | None:
+    """Return the decompressed bytes of part *name*, or ``None`` if absent.
+
+    Reads incrementally and aborts with :class:`OdfError` if the decompressed
+    size exceeds :data:`MAX_PART_UNCOMPRESSED` (guards both a lying central
+    directory and zip bombs).
+    """
+    try:
+        info = zf.getinfo(name)
+    except KeyError:
+        return None
+    if info.file_size > MAX_PART_UNCOMPRESSED:
+        raise OdfError(
+            f"part {name!r} decompresses to {info.file_size} bytes "
+            f"(> {MAX_PART_UNCOMPRESSED} cap); refusing"
+        )
+    chunks: list[bytes] = []
+    total = 0
+    with zf.open(name) as fh:
+        while chunk := fh.read(_ChunkSize):
+            total += len(chunk)
+            if total > MAX_PART_UNCOMPRESSED:
+                raise OdfError(
+                    f"part {name!r} exceeded the {MAX_PART_UNCOMPRESSED}-byte cap "
+                    f"while decompressing; refusing"
+                )
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def parse_xml(data: bytes) -> ET.Element:
+    """Parse an ODF XML part into an :class:`~xml.etree.ElementTree.Element`.
+
+    Raises :class:`OdfError` (wrapping ``ParseError``) on malformed XML so the
+    caller can decide whether a bad part is fatal (``content.xml``) or skippable
+    (``meta.xml``).
+
+    Note: the stdlib expat parser does not fetch external entities, but it does
+    substitute internal ones; the size cap above bounds the damage. A truly
+    resolving parser (``lxml`` with ``resolve_entities=False``) is future work.
+    """
+    try:
+        return ET.fromstring(data)
+    except ET.ParseError as exc:
+        raise OdfError(f"malformed XML: {exc}") from exc

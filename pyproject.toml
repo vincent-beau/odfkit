@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "odfkit"
+version = "0.1.0"
+description = "Pure-Python extraction of structured text from ODF files (.odt/.ods/.odp)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "odfkit contributors" }]
+keywords = ["odf", "opendocument", "odt", "ods", "odp", "markdown", "text-extraction", "libreoffice"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Markup :: XML",
+    "Topic :: Office/Business",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7",
+    "ruff>=0.4",
+    "mypy>=1.8",
+    "odfpy>=1.4",
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+]
+
+[project.scripts]
+odfkit = "odfkit.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/odfkit/odfkit"
+Issues = "https://github.com/odfkit/odfkit/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["odfkit"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["odfkit"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["odfkit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
