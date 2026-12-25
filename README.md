@@ -63,7 +63,7 @@ Exit codes: `0` success, `2` broken/unreadable input (message on stderr).
 |---|---|---|---|
 | `.odt` | `odt` | ✅ | Headings (level detection), ordered/bullet lists incl. nesting, tables (merged cells counted, nested tables), bold/italic/strikethrough runs, hyperlinks, line breaks, tabs, sections, document title |
 | `.ods` | `ods` | ✅ | All sheets, value-type dispatch (string/float/percentage/currency/date/time/boolean), cached formula results, merged (covered) cells, LibreOffice padding collapse, used-range trim |
-| `.odp` | `odp` | ⚠️ best-effort | Slides, titles, body text, speaker-notes heuristic — **unvalidated against real decks** (stretch goal) |
+| `.odp` | `odp` | ⚠️ best-effort | Slides, titles, body text, speaker-notes heuristic — unit-tested on synthetic decks, **unvalidated against real decks** (stretch goal) |
 
 ## Known limitations (v1)
 
@@ -89,7 +89,7 @@ Exit codes: `0` success, `2` broken/unreadable input (message on stderr).
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 47 tests, ~0.2 s
+pytest                                # 54 tests, ~0.2 s
 ruff check odfkit/ tests/ && ruff format odfkit/ tests/
 mypy                                  # strict, odfkit/ only
 tests/make_fixtures.sh                # regenerate fixtures (needs soffice)

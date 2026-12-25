@@ -18,8 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   percentage/currency/date/time/boolean), cached formula results
   (`office:value`, never evaluated), merged (covered) cells, LibreOffice
   trailing-padding collapse, used-range trim.
-- **ODP extraction** (best-effort, unvalidated): slides, titles, body text,
-  speaker-notes heuristic.
+- **ODP extraction** (best-effort): slides, titles, body text,
+  speaker-notes heuristic; slide indices count slides (notes pages never
+  create index gaps). Unit-tested on synthetic decks; still unvalidated
+  against real LibreOffice-generated decks.
 - **Renderers**: Markdown (pipe tables with escaped cells, grouped lists,
   level-indented nesting), plain text (tab-separated tables), JSON
   (block-model round-trip via `dataclasses.asdict`).
@@ -28,10 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **DoS guards**: per-table/sheet cell budget for repeat-expansion
   (`odfkit/_limits.py`, realized threat: docling#5485), 512 MiB per-part
   decompressed cap, `RecursionError` → `OdfError` contract.
-- **Test suite**: 47 tests — golden Markdown against LibreOffice-generated
+- **Test suite**: 54 tests — golden Markdown against LibreOffice-generated
   fixtures (schema-validated with the TDF ODF Validator via
   `tests/validate_fixtures.sh`), synthetic edge-case builders
-  (`tests/_build.py`), repeat-bomb regression, 1000-row perf smoke,
+  (`tests/_build.py`), ODP heuristic coverage (titles, notes pages, slide
+  index continuity), repeat-bomb regression, 1000-row perf smoke,
   broken/missing/unknown-part degradation, CLI exit codes.
 - **CI**: GitHub Actions, Python 3.10–3.13, ruff + mypy strict + pytest +
   zero-dependency check.
