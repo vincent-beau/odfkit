@@ -14,7 +14,7 @@ from _build import odf_bytes, odp_xml, ods_xml, odt_xml
 
 import odfkit._zip as _zip_mod
 from odfkit import OdfError, extract
-from odfkit._limits import MAX_EXPANDED_CELLS
+from odfkit._limits import MAX_EXPANDED_CELLS, MAX_LIST_LEVEL, MAX_OUTLINE_LEVEL, MAX_TEXT_SPACES
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CORPUS = FIXTURES / "corpus" / "random-bytes.odt"
@@ -194,3 +194,77 @@ def test_part_size_cap_refuses(monkeypatch) -> None:
     big = odt_xml("<text:p>" + "x" * 500 + "</text:p>")
     with pytest.raises(OdfError, match="cap"):
         extract(odf_bytes("odt", big))
+
+
+def test_entity_expansion_bomb_rejected() -> None:
+    # Billion laughs: a few hundred bytes of nested entities expand past
+    # 10^6 characters — the part-size cap cannot bound expansion that
+    # happens inside the parser. ODF parts never legitimately declare
+    # entities, so the declaration itself is refused (2026-12 hardening).
+    bomb = (
+        '<!DOCTYPE r [<!ENTITY a "xxxxxxxxxx">'
+        '<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">'
+        '<!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">'
+        '<!ENTITY d "&c;&c;&c;&c;&c;&c;&c;&c;&c;&c;">'
+        "]>" + odt_xml("<text:p>&d;</text:p>")
+    )
+    with pytest.raises(OdfError, match="entit"):
+        extract(odf_bytes("odt", bomb))
+
+
+def test_doctype_without_entities_still_parses() -> None:
+    # The scan refuses entity declarations, not DOCTYPEs in general — a
+    # declaration without entities is harmless and must not false-positive.
+    content = "<!DOCTYPE office:office>" + odt_xml("<text:p>still ok</text:p>")
+    doc = extract(odf_bytes("odt", content))
+    assert doc.blocks[0].text == "still ok"  # type: ignore[attr-defined]
+
+
+def test_text_space_repetition_clamped() -> None:
+    # text:c is an expansion vector (unclamped, a 1 MB file of <text:s>
+    # elements asks for gigabytes of spaces), and digit strings above
+    # Python's 4300-digit int() limit would leak ValueError. Both clamp.
+    content = odt_xml(
+        '<text:p>a<text:s text:c="999999999"/>b</text:p>'
+        f'<text:p><text:s text:c="{"9" * 5000}"/>z</text:p>'
+    )
+    doc = extract(odf_bytes("odt", content))
+    assert doc.blocks[0].text == "a" + " " * MAX_TEXT_SPACES + "b"  # type: ignore[attr-defined]
+    assert doc.blocks[1].text == " " * MAX_TEXT_SPACES + "z"  # type: ignore[attr-defined]
+
+
+def test_huge_outline_and_list_levels_clamped() -> None:
+    # outline-level drives "#" * level in the Markdown renderer and list
+    # levels drive the indent; style-name digits are unbounded too
+    # ("Heading_20_" + 5000 nines must clamp, not raise).
+    from odfkit._blocks import Heading, ListItem
+
+    content = odt_xml(
+        '<text:h text:outline-level="999999999">Big</text:h>'
+        f'<text:h text:style-name="Heading_20_{"9" * 5000}">Also</text:h>'
+        "<text:list><text:list-item>"
+        f'<text:p text:style-name="Numbering_20_{"9" * 5000}">item</text:p>'
+        "</text:list-item></text:list>"
+    )
+    doc = extract(odf_bytes("odt", content))
+    headings = [b for b in doc.blocks if isinstance(b, Heading)]
+    assert [h.level for h in headings] == [MAX_OUTLINE_LEVEL, MAX_OUTLINE_LEVEL]
+    items = [b for b in doc.blocks if isinstance(b, ListItem)]
+    assert items and items[0].level <= MAX_LIST_LEVEL
+
+
+def test_huge_font_weight_clamps_not_raises() -> None:
+    # fo:font-weight feeds bold detection; a 5000-digit value would leak
+    # ValueError (Python 3.11+ digit limit) without clamping.
+    styles = (
+        '<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+        'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">'
+        '<office:styles><style:style style:name="T1" style:family="text">'
+        f'<style:text-properties fo:font-weight="{"9" * 5000}"/>'
+        "</style:style></office:styles></office:document-styles>"
+    )
+    content = odt_xml('<text:p>t <text:span text:style-name="T1">x</text:span></text:p>')
+    doc = extract(odf_bytes("odt", content, styles_xml=styles))
+    para = doc.blocks[0]
+    assert para.runs[-1].bold is True  # type: ignore[attr-defined]

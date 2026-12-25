@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from xml.etree import ElementTree as ET
 
+from ._limits import MAX_LIST_LEVEL, MAX_OUTLINE_LEVEL, clamp_int
 from ._namespaces import q
 
 __all__ = ["StyleResolver"]
@@ -61,7 +62,8 @@ def _local(tag: str) -> str:
 def _is_bold(value: str) -> bool:
     if value == "bold" or value == "bolder":
         return True
-    return value.isdigit() and int(value) >= 600
+    n = clamp_int(value, 1_000)  # font weights above 1000 are nonsense; clamp kills digit bombs
+    return n is not None and n >= 600
 
 
 def _has_strike(line_style: str | None, line_type: str | None) -> bool:
@@ -142,22 +144,26 @@ class StyleResolver:
         regex → default 1.
         """
         ol = h_elem.get(q("text", "outline-level"))
-        if ol and ol.isdigit():
-            return int(ol)
+        n = clamp_int(ol, MAX_OUTLINE_LEVEL)
+        if n is not None:
+            return n
         style_name = h_elem.get(q("text", "style-name"))
         st = self.get_style(style_name)
         if st is not None:
             dol = st.get(q("style", "default-outline-level"))
-            if dol and dol.isdigit():
-                return int(dol)
+            n = clamp_int(dol, MAX_OUTLINE_LEVEL)
+            if n is not None:
+                return n
             pp = st.find(q("style", "paragraph-properties"))
             if pp is not None:
                 pol = pp.get(q("text", "outline-level"))
-                if pol and pol.isdigit():
-                    return int(pol)
+                n = clamp_int(pol, MAX_OUTLINE_LEVEL)
+                if n is not None:
+                    return n
         m = _HEADING_RE.match(self.normalize(style_name))
         if m:
-            return int(m.group(1))
+            n = clamp_int(m.group(1), MAX_OUTLINE_LEVEL)
+            return n if n is not None else 1
         return 1
 
     def is_title_style(self, style_name: str | None) -> bool:
@@ -180,16 +186,19 @@ class StyleResolver:
             st = self.get_style(cur)
             if st is not None:
                 dol = st.get(q("style", "default-outline-level"))
-                if dol and dol.isdigit():
-                    return int(dol)
+                n = clamp_int(dol, MAX_OUTLINE_LEVEL)
+                if n is not None:
+                    return n
                 pp = st.find(q("style", "paragraph-properties"))
                 if pp is not None:
                     pol = pp.get(q("text", "outline-level"))
-                    if pol and pol.isdigit():
-                        return int(pol)
+                    n = clamp_int(pol, MAX_OUTLINE_LEVEL)
+                    if n is not None:
+                        return n
             m = _HEADING_RE.match(self.normalize(cur))
             if m:
-                return int(m.group(1))
+                n = clamp_int(m.group(1), MAX_OUTLINE_LEVEL)
+                return n if n is not None else 1
             if st is None:
                 return None  # undefined style: no parent to walk up to
             cur = st.get(q("style", "parent-style-name"))
@@ -231,7 +240,7 @@ class StyleResolver:
             seen.add(cur)
             m = _LIST_LEVEL_RE.match(self.normalize(cur))
             if m:
-                return int(m.group(1))
+                return clamp_int(m.group(1), MAX_LIST_LEVEL)
             st = self.get_style(cur)
             if st is None:
                 return None

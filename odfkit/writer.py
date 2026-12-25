@@ -15,7 +15,7 @@ from collections.abc import Iterator
 from xml.etree import ElementTree as ET
 
 from ._blocks import Block, Document, Heading, ListItem, Paragraph, Run, Table
-from ._limits import MAX_EXPANDED_CELLS
+from ._limits import MAX_EXPANDED_CELLS, MAX_TEXT_SPACES, clamp_int
 from ._namespaces import q
 from ._styles import StyleResolver
 
@@ -99,9 +99,9 @@ def _inline_runs(
         elif tag == _TEXT_A:
             href = child.get(q("xlink", "href"))
             runs.extend(_inline_runs(child, base, resolver, href or link))
-        elif tag == _TEXT_S:  # <text:s> = one or more spaces
-            count = child.get(q("text", "c"), "1")
-            add(" " * (int(count) if count.isdigit() else 1), base, link)
+        elif tag == _TEXT_S:  # <text:s> = one or more spaces (c clamped: expansion vector)
+            n = clamp_int(child.get(q("text", "c")), MAX_TEXT_SPACES)
+            add(" " * (1 if n is None else n), base, link)
         elif tag == _TEXT_TAB:
             add("\t", base, link)
         elif tag == _TEXT_LINE_BREAK:

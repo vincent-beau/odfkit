@@ -14,6 +14,7 @@ extractor can catch it per-part and continue.
 from __future__ import annotations
 
 import io
+import xml.parsers.expat
 import zipfile
 from pathlib import Path
 from typing import TypeAlias
@@ -132,17 +133,48 @@ def read_part(zf: zipfile.ZipFile, name: str) -> bytes | None:
     return b"".join(chunks)
 
 
+class _EntitiesDeclined(Exception):
+    """Internal signal: the entity scan hit an entity declaration."""
+
+
+def _scan_entity_declarations(data: bytes) -> None:
+    """Refuse entity declarations before the real parse.
+
+    A few hundred bytes of nested entities expand to gigabytes (billion
+    laughs), and the part-size cap cannot bound expansion that happens
+    inside the parser — the stdlib expat substitutes internal entities.
+    ODF parts never legitimately declare entities. The scan is
+    encoding-aware (expat decodes per the declaration, so UTF-16-hidden
+    DTDs are caught) and stops at the first declaration, before any
+    expansion. Malformed input is left to the real parse to report.
+    """
+
+    def _reject(*_args: object) -> None:
+        raise _EntitiesDeclined
+
+    parser = xml.parsers.expat.ParserCreate()
+    parser.EntityDeclHandler = _reject
+    parser.UnparsedEntityDeclHandler = _reject
+    try:
+        parser.Parse(data, True)
+    except _EntitiesDeclined:
+        raise OdfError(
+            "ODF XML part declares entities — refusing to parse (entity-expansion protection)"
+        ) from None
+    except Exception:  # noqa: BLE001 — malformed: ET.fromstring reports it properly
+        pass
+
+
 def parse_xml(data: bytes) -> ET.Element:
     """Parse an ODF XML part into an :class:`~xml.etree.ElementTree.Element`.
 
     Raises :class:`OdfError` (wrapping ``ParseError``) on malformed XML so the
     caller can decide whether a bad part is fatal (``content.xml``) or skippable
-    (``meta.xml``).
-
-    Note: the stdlib expat parser does not fetch external entities, but it does
-    substitute internal ones; the size cap above bounds the damage. A truly
-    resolving parser (``lxml`` with ``resolve_entities=False``) is future work.
+    (``meta.xml``). Entity declarations are refused up front (see
+    :func:`_scan_entity_declarations`); expat does not fetch external entities
+    or DTD subsets, so no network access happens during parsing.
     """
+    _scan_entity_declarations(data)
     try:
         return ET.fromstring(data)
     except Exception as exc:  # noqa: BLE001 — ParseError is the common case,

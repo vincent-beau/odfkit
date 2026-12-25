@@ -114,7 +114,10 @@ tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
   and other paragraph properties are not rendered.
 - **Resource bounds** (DoS guards): repeat-expansion is capped at 100 000
   cells per table/sheet (`odfkit/_limits.py`); parts are capped at 512 MiB
-  decompressed (`odfkit/_zip.py`).
+  decompressed (`odfkit/_zip.py`); XML entity declarations are refused
+  before parsing (expansion-bomb protection), and attribute-driven
+  repetition (`text:s` spaces, outline/list levels) is clamped
+  (`odfkit/_limits.py`).
 - **Collabora parity gap**: when Collabora *is* configured upstream, that
   path is strictly better (full native-reader fidelity + image captioning).
   odfkit is the no-Collabora fallback and must never shadow the Collabora
@@ -124,7 +127,7 @@ tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 77 tests, ~2 s
+pytest                                # 82 tests, ~2 s
 ruff check odfkit/ tests/ contrib/ && ruff format odfkit/ tests/ contrib/
 mypy                                  # strict, odfkit/ only
 tests/make_fixtures.sh                # regenerate fixtures (needs soffice)

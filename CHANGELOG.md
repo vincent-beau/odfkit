@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Hostile-input hardening** (campaign found by deliberate probes, not
+  fuzzing — byte-level mutation cannot synthesize these shapes):
+  - XML entity declarations (billion laughs) are refused before parsing:
+    the stdlib expat substitutes internal entities, so a few hundred bytes
+    could expand to gigabytes — the part-size cap cannot bound
+    post-parse expansion. The refusing scan is encoding-aware (catches
+    UTF-16-hidden DTDs) and stops at the first declaration. DOCTYPEs
+    without entities still parse.
+  - Unclamped attribute digits clamp via `_limits.clamp_int`:
+    `text:s@text:c` space repetition (1 000/run), outline/heading levels
+    and list levels (10 — the renderers repeat `"#"`/indent per level),
+    `fo:font-weight` (1 000). The helper also survives digit strings
+    above Python 3.11's 4 300-digit `int()` limit, which would otherwise
+    leak `ValueError` past the `OdfError`-only contract.
+  - Cost: one extra linear expat pass per XML part (50k-row sheet:
+    1.5 s → 2.2 s, RSS unchanged).
+
 ### Added
 
 - **Real-world validation harness** (`tests/realworld/`): corpus builder
@@ -65,16 +84,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   corrupt-container path (bad zip headers, corrupt deflate streams, corrupt
   central directories, broken XML encoding declarations) converts to
   `OdfError` — verified by the fuzz gate.
-- **Test suite**: 77 tests — golden Markdown against LibreOffice-generated
+- **Test suite**: 82 tests — golden Markdown against LibreOffice-generated
   fixtures (schema-validated with the TDF ODF Validator via
   `tests/validate_fixtures.sh`), synthetic edge-case builders
   (`tests/_build.py`), ODP heuristic coverage (titles, both notes shapes,
   field placeholders, slide index continuity), tracked-changes / TOC /
   index-family / list-header / header-rows / metadata-leak regressions
   found by real-world testing, repeat-bomb + large-literal-table
-  regressions, container-boundary leak regressions, template + flat-ODF
-  containers, CLI subprocess wiring, 1000-row perf smoke,
+  regressions, container-boundary leak regressions, hostile-input
+  regressions (entity bombs, clamped attribute digits), template +
+  flat-ODF containers, CLI subprocess wiring, 1000-row perf smoke,
   broken/missing/unknown-part degradation, upstream-adapter integration
   simulation.
-- **CI**: GitHub Actions, Python 3.10–3.13, ruff + mypy strict + pytest +
+- **CI**: GitHub Actions, Python 3.10–3.14, ruff + mypy strict + pytest +
   zero-dependency check.
