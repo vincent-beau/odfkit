@@ -37,3 +37,37 @@ jobs:
           python -m venv /tmp/clean-venv
           /tmp/clean-venv/bin/pip install --quiet .
           /tmp/clean-venv/bin/python -c "import odfkit; doc = odfkit.extract('tests/fixtures/rich.odt'); assert doc.title == 'Title Here'; print('zero-dep OK:', odfkit.__version__)"
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist + wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+      - name: Validate artifacts
+        run: |
+          twine check dist/*
+          # The sdist ships the package, metadata and legal files only —
+          # no dev tooling, CI config or internal docs (pyproject [tool.hatch.build]).
+          python - <<'EOF'
+          import glob
+          import tarfile
+
+          sdist = glob.glob("dist/*.tar.gz")[0]
+          names = [n for n in tarfile.open(sdist).getnames() if not n.endswith("/")]
+          root = names[0].split("/", 1)[0]  # top dir inside the tarball, not the filename
+          allowed = ("odfkit/", "pyproject.toml", "README.md", "LICENSE", "PKG-INFO", ".gitignore")
+          bad = [n for n in names if not n[len(root) + 1 :].startswith(allowed)]
+          assert not bad, f"sdist contains unexpected files: {bad}"
+          print(f"sdist OK: {len(names)} entries, all expected")
+          EOF
+      - name: Clean-room wheel install
+        run: |
+          python -m venv /tmp/pkg-venv
+          /tmp/pkg-venv/bin/pip install --quiet dist/*.whl
+          /tmp/pkg-venv/bin/python -c "import odfkit; from odfkit.render import to_markdown; d = odfkit.extract('tests/fixtures/rich.odt'); assert d.kind == 'odt' and to_markdown(d); print('wheel OK:', odfkit.__version__)"
