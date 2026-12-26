@@ -143,8 +143,7 @@ tests/realworld/make_corpus.sh        # real-world corpus (network + soffice)
 
 Golden fixtures are LibreOffice-generated from the source documents in
 `tests/fixtures/source/` — regenerate via the script, never hand-edit.
-See `agents.md` for operating rules and `implementation_plan.md` for the
-build plan; deferred items live in `ROADMAP.md`.
+Deferred items live in `ROADMAP.md`.
 
 ## License
 

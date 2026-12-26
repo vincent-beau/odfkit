@@ -1,8 +1,7 @@
 # ROADMAP
 
 Deferred / future work for odfkit. Items here are deliberate non-goals for v1
-(see `implementation_plan.md` §1/§8 and `agents.md` §9 — scope temptation goes
-here, not into code).
+— scope temptation goes here, not into code.
 
 ## Testing & conformance
 
