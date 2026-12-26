@@ -24,7 +24,7 @@ from ._zip import OdfError, Source, open_odf, parse_xml, read_part
 from .spreadsheet import extract_ods
 from .writer import extract_odt
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 __all__ = [
     "extract",

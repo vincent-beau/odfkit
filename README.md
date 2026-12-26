@@ -8,8 +8,9 @@ files (`.odt` / `.ods` / `.odp`) → block model → Markdown / plain text / JSO
 **Zero runtime dependencies** (stdlib only: `zipfile` + `xml.etree.ElementTree`),
 deterministic and idempotent, fully typed (PEP 561 `py.typed`), Python 3.10+.
 
-**What's new in 0.1.1**: Markdown run-merge, empty-text link-target recovery,
-underline formatting — [full history](https://github.com/vincent-beau/odfkit/blob/master/CHANGELOG.md).
+**What's new in 0.1.2**: footnote/endnote extraction (GFM `[^id]` references
+with definitions at the document end), empty-text link handling corrected to
+match LO — [full history](https://github.com/vincent-beau/odfkit/blob/master/CHANGELOG.md).
 
 ## Why
 
