@@ -7,8 +7,9 @@
 #   environment: pypi
 # A pending publisher creates the project on first use.
 #
-# Release flow: bump version in pyproject.toml → commit → push master →
-#   git tag v<X.Y.Z> && git push origin v<X.Y.Z>
+# Release flow: bump version (pyproject.toml + odfkit/__init__.py), date the
+#   CHANGELOG section, update the README "What's new" line → commit → push
+#   master → git tag v<X.Y.Z> && git push origin v<X.Y.Z>
 # The tag-guard step below fails fast if the tag and pyproject disagree.
 
 name: Publish to PyPI
