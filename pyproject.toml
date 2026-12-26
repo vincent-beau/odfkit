@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "odfkit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Pure-Python extraction of structured text from ODF files (.odt/.ods/.odp)"
 readme = "README.md"
 license = "MIT"
