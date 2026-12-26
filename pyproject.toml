@@ -49,8 +49,9 @@ packages = ["odfkit"]
 
 [tool.hatch.build.targets.sdist]
 # hatchling does not honor the nested .codegraph/.gitignore; keep the local
-# index (2+ MB of SQLite) out of the published sdist explicitly.
-exclude = [".codegraph"]
+# index (2+ MB of SQLite) out of the published sdist explicitly. .github is
+# CI config — useful in the repo, noise in a published artifact.
+exclude = [".codegraph", ".github"]
 
 [tool.ruff]
 line-length = 100
