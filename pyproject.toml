@@ -48,10 +48,22 @@ Issues = "https://github.com/vincent-beau/odfkit/issues"
 packages = ["odfkit"]
 
 [tool.hatch.build.targets.sdist]
-# hatchling does not honor the nested .codegraph/.gitignore; keep the local
-# index (2+ MB of SQLite) out of the published sdist explicitly. .github is
-# CI config — useful in the repo, noise in a published artifact.
-exclude = [".codegraph", ".github"]
+# Minimal public artifact: only what is needed to build, install and use the
+# library (package, pyproject, README, LICENSE) ships to PyPI. Everything else
+# (tests, contrib, planning docs, tooling) lives in the GitHub repo only.
+exclude = [
+    ".codegraph",
+    ".github",
+    ".gitignore",
+    "CHANGELOG.md",
+    "ROADMAP.md",
+    "agents.md",
+    "implementation_plan.md",
+    "contrib",
+    # "tests/**" not "tests": the repo .gitignore's !tests/fixtures/corpus/...
+    # negation outranks a bare directory pattern in hatchling's merged spec.
+    "tests/**",
+]
 
 [tool.ruff]
 line-length = 100
