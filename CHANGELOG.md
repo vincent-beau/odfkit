@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Run.underline` and render as `<u>…</u>` in Markdown, which has no native
   underline syntax. Direct `<text:u>` elements remain unstyled, like
   `<text:b>`/`<text:i>`.
+- **Footnote/endnote extraction**: `<text:note>` elements are recorded as
+  `Document.footnotes` (a `Footnote` with id + body blocks) and referenced
+  in the flow by empty runs carrying the note id. Inline notes no longer
+  splice their body into the sentence, block-level notes between paragraphs
+  are no longer dropped, and separators (`text:note-class="separator"`) are
+  skipped. Markdown renders GFM `[^id]` references with definitions at the
+  document end; plain text appends a `Footnotes:` section.
 
 ### Changed
 

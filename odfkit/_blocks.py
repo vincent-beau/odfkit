@@ -25,6 +25,7 @@ __all__ = [
     "Block",
     "Sheet",
     "Slide",
+    "Footnote",
     "Document",
 ]
 
@@ -43,6 +44,7 @@ class Run:
     strikethrough: bool = False
     underline: bool = False
     link: str | None = None
+    footnote: str | None = None
 
 
 @dataclass
@@ -135,11 +137,25 @@ class Slide:
 
 
 @dataclass
+class Footnote:
+    """One footnote/endnote: its ``text:id`` plus the blocks of its body.
+
+    Referenced in the flow by a :class:`Run` whose *footnote* holds the same
+    id (empty text); separators (``text:note-class="separator"``) are never
+    footnotes and are not recorded.
+    """
+
+    id: str
+    blocks: list[Block] = field(default_factory=list)
+
+
+@dataclass
 class Document:
     """The extraction result for one file.
 
     Exactly one of *blocks* / *sheets* / *slides* is populated for a given
-    *kind*; the others stay empty.
+    *kind*; the others stay empty. *footnotes* collects every footnote/endnote
+    of the document, in reference order.
     """
 
     kind: Literal["odt", "ods", "odp"]
@@ -147,3 +163,4 @@ class Document:
     blocks: list[Block] = field(default_factory=list)
     sheets: list[Sheet] = field(default_factory=list)
     slides: list[Slide] = field(default_factory=list)
+    footnotes: list[Footnote] = field(default_factory=list)

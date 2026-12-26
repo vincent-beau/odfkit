@@ -31,12 +31,13 @@ def _merge_runs(runs: list[Run]) -> list[Run]:
     for r in runs:
         if merged:
             p = merged[-1]
-            if (p.bold, p.italic, p.strikethrough, p.underline, p.link) == (
+            if (p.bold, p.italic, p.strikethrough, p.underline, p.link, p.footnote) == (
                 r.bold,
                 r.italic,
                 r.strikethrough,
                 r.underline,
                 r.link,
+                r.footnote,
             ):
                 merged[-1] = Run(
                     text=p.text + r.text,
@@ -45,6 +46,7 @@ def _merge_runs(runs: list[Run]) -> list[Run]:
                     strikethrough=p.strikethrough,
                     underline=p.underline,
                     link=p.link,
+                    footnote=p.footnote,
                 )
                 continue
         merged.append(r)
@@ -54,6 +56,10 @@ def _merge_runs(runs: list[Run]) -> list[Run]:
 def _runs_md(runs: list[Run]) -> str:
     out: list[str] = []
     for r in _merge_runs(runs):
+        if r.footnote:
+            # Reference marker, not prose: GFM footnote syntax at the
+            # reference position; definitions are appended at document end.
+            out.append(f"[^{r.footnote}]")
         t = r.text
         if not t:
             continue
@@ -187,6 +193,14 @@ def to_markdown(doc: Document) -> str:
         parts.extend(s for s in (_sheet_md(sh) for sh in doc.sheets) if s)
     elif doc.kind == "odp":
         parts.extend(_slide_md(s) for s in doc.slides)
+    if doc.footnotes:
+        defs: list[str] = []
+        for fn in doc.footnotes:
+            t = _blocks_plain(fn.blocks)
+            if t:
+                defs.append(f"[^{fn.id}]: {t}")
+        if defs:
+            parts.append("\n".join(defs))
     return "\n\n".join(p for p in parts if p)
 
 
@@ -275,6 +289,14 @@ def to_text(doc: Document) -> str:
                 parts.append(body)
             if s.notes:
                 parts.append(f"Notes: {s.notes}")
+    if doc.footnotes:
+        lines = ["Footnotes:"]
+        for fn in doc.footnotes:
+            t = " ".join(_blocks_text(fn.blocks).split())
+            if t:
+                lines.append(f"[{fn.id}] {t}")
+        if len(lines) > 1:
+            parts.append("\n".join(lines))
     return "\n\n".join(p for p in parts if p)
 
 

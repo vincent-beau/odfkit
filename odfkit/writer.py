@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from xml.etree import ElementTree as ET
 
-from ._blocks import Block, Document, Heading, ListItem, Paragraph, Run, Table
+from ._blocks import Block, Document, Footnote, Heading, ListItem, Paragraph, Run, Table
 from ._limits import MAX_EXPANDED_CELLS, MAX_TEXT_SPACES, clamp_int
 from ._namespaces import q
 from ._styles import StyleResolver
@@ -31,6 +31,7 @@ _TEXT_S = q("text", "s")
 _TEXT_TAB = q("text", "tab")
 _TEXT_LINE_BREAK = q("text", "line-break")
 _TEXT_SECTION = q("text", "section")
+_TEXT_NOTE = q("text", "note")
 _TEXT_LIST_HEADER = q("text", "list-header")
 _TEXT_LIST_FOOTER = q("text", "list-footer")
 _TEXT_INDEX_TITLE = q("text", "index-title")
@@ -77,14 +78,43 @@ def _local(tag: str) -> str:
     return tag.split("}", 1)[-1] if "}" in tag else tag
 
 
+def _collect_note(
+    note_elem: ET.Element, resolver: StyleResolver, footnotes: list[Footnote]
+) -> str | None:
+    """Record one ``<text:note>`` as a :class:`Footnote` in *footnotes*.
+
+    Returns the reference id, or ``None`` when the element is not a footnote:
+    separators (``text:note-class="separator"`` — invisible page-break marks)
+    and notes without a body carry no content. The body is walked with the
+    block machinery, so lists/tables inside a footnote survive; a
+    ``text:note-citation`` child is not prose and is skipped as unknown.
+    """
+    if (note_elem.get(q("text", "note-class")) or "footnote") == "separator":
+        return None
+    body = note_elem.find(q("text", "note-body"))
+    if body is None:
+        return None
+    note_id = note_elem.get(q("text", "id")) or f"ftn{len(footnotes) + 1}"
+    blocks: list[Block] = []
+    for child in body:
+        _process_block(child, resolver, blocks, 0, footnotes)
+    footnotes.append(Footnote(id=note_id, blocks=blocks))
+    return note_id
+
+
 def _inline_runs(
-    elem: ET.Element, base: dict[str, bool], resolver: StyleResolver, link: str | None
+    elem: ET.Element,
+    base: dict[str, bool],
+    resolver: StyleResolver,
+    link: str | None,
+    footnotes: list[Footnote],
 ) -> list[Run]:
     """Flatten an element's inline content into :class:`Run` spans.
 
     Captures ``.text`` *and* every child's ``.tail`` — dropping tails is the
     classic cause of vanished words. Resolves bold/italic/strike/underline
-    from character styles and hyperlinks from ``<text:a>``.
+    from character styles and hyperlinks from ``<text:a>``. Footnote
+    references become empty runs carrying the note id.
     """
     runs: list[Run] = []
 
@@ -106,16 +136,20 @@ def _inline_runs(
         tag = child.tag
         if tag == _TEXT_SPAN:
             fmt = resolver.char_format(child.get(q("text", "style-name")))
-            runs.extend(_inline_runs(child, fmt, resolver, link))
+            runs.extend(_inline_runs(child, fmt, resolver, link, footnotes))
         elif tag == _TEXT_A:
             href = child.get(q("xlink", "href"))
-            sub = _inline_runs(child, base, resolver, href or link)
+            sub = _inline_runs(child, base, resolver, href or link, footnotes)
             if href and not any(r.text.strip() for r in sub):
                 # Empty visible text: surface the target so the URL is not
                 # lost — LO prints the href for such links (oracle-campaign
                 # finding: title-page boilerplate URLs).
                 sub = [Run(text=href, link=href)]
             runs.extend(sub)
+        elif tag == _TEXT_NOTE:
+            note_id = _collect_note(child, resolver, footnotes)
+            if note_id is not None:
+                runs.append(Run(text="", footnote=note_id))
         elif tag == _TEXT_S:  # <text:s> = one or more spaces (c clamped: expansion vector)
             n = clamp_int(child.get(q("text", "c")), MAX_TEXT_SPACES)
             add(" " * (1 if n is None else n), base, link)
@@ -124,29 +158,35 @@ def _inline_runs(
         elif tag == _TEXT_LINE_BREAK:
             add("\n", base, link)
         elif tag == _TEXT_SECTION:
-            runs.extend(_inline_runs(child, base, resolver, link))
+            runs.extend(_inline_runs(child, base, resolver, link, footnotes))
         elif tag in _SKIP_INLINE_SUBTREES:
             pass  # metadata: object descriptions / comments, not prose
         else:
-            runs.extend(_inline_runs(child, base, resolver, link))  # never lose text
+            runs.extend(_inline_runs(child, base, resolver, link, footnotes))  # never lose text
         add(child.tail or "", base, link)
     return runs
 
 
-def _paragraph_runs(p_elem: ET.Element, resolver: StyleResolver) -> list[Run]:
+def _paragraph_runs(
+    p_elem: ET.Element, resolver: StyleResolver, footnotes: list[Footnote]
+) -> list[Run]:
     base = resolver.char_format(p_elem.get(q("text", "style-name")))
-    return _inline_runs(p_elem, base, resolver, None)
+    return _inline_runs(p_elem, base, resolver, None, footnotes)
 
 
 def _process_block(
-    elem: ET.Element, resolver: StyleResolver, blocks: list[Block], depth: int
+    elem: ET.Element,
+    resolver: StyleResolver,
+    blocks: list[Block],
+    depth: int,
+    footnotes: list[Footnote],
 ) -> None:
     """Handle one block-level element, appending the resulting block(s)."""
     tag = elem.tag
     if tag == _TEXT_P:
         style_name = elem.get(q("text", "style-name"))
         if resolver.is_title_style(style_name):
-            blocks.append(Heading(level=1, runs=_paragraph_runs(elem, resolver)))
+            blocks.append(Heading(level=1, runs=_paragraph_runs(elem, resolver, footnotes)))
         else:
             # A text:p can be a heading when its style chain is a heading
             # style (LO's HTML import writes <h1> this way). '#' marks the
@@ -154,9 +194,11 @@ def _process_block(
             lvl = resolver.paragraph_heading_level(style_name)
             if lvl is not None:
                 plain = {"bold": False, "italic": False, "strikethrough": False, "underline": False}
-                blocks.append(Heading(level=lvl, runs=_inline_runs(elem, plain, resolver, None)))
+                blocks.append(
+                    Heading(level=lvl, runs=_inline_runs(elem, plain, resolver, None, footnotes))
+                )
             else:
-                blocks.append(Paragraph(runs=_paragraph_runs(elem, resolver)))
+                blocks.append(Paragraph(runs=_paragraph_runs(elem, resolver, footnotes)))
     elif tag == _TEXT_H:
         # Headings are emphasised by the '#' marker, so do NOT also apply the
         # heading style's paragraph-level bold/italic (would give '# **x**').
@@ -164,26 +206,37 @@ def _process_block(
         plain = {"bold": False, "italic": False, "strikethrough": False, "underline": False}
         blocks.append(
             Heading(
-                level=resolver.heading_level(elem), runs=_inline_runs(elem, plain, resolver, None)
+                level=resolver.heading_level(elem),
+                runs=_inline_runs(elem, plain, resolver, None, footnotes),
             )
         )
     elif tag == _TEXT_LIST:
-        _walk_list(elem, resolver, blocks, depth)
+        _walk_list(elem, resolver, blocks, depth, footnotes)
     elif tag == _TABLE:
-        blocks.append(_walk_table(elem, resolver))
+        blocks.append(_walk_table(elem, resolver, footnotes))
     elif tag == _TEXT_SECTION or _local(tag) in _BLOCK_LOCAL:
-        _walk_into(elem, resolver, blocks, depth)
+        _walk_into(elem, resolver, blocks, depth, footnotes)
     elif _local(tag) in _INDEX_CONTAINER_LOCALS:
-        _walk_toc(elem, resolver, blocks)
+        _walk_toc(elem, resolver, blocks, footnotes)
     elif tag == _TEXT_INDEX_TITLE:
         # Rendered TOC title: a text container (its text may sit directly
         # on the element or inside child <text:p> elements).
         base = resolver.char_format(elem.get(q("text", "style-name")))
-        blocks.append(Paragraph(runs=_inline_runs(elem, base, resolver, None)))
+        blocks.append(Paragraph(runs=_inline_runs(elem, base, resolver, None, footnotes)))
+    elif tag == _TEXT_NOTE:
+        # Block-level placement (a note between paragraphs): there is no
+        # inline position for a reference marker — record the footnote so
+        # its text still reaches the output.
+        _collect_note(elem, resolver, footnotes)
     # else: ignorable (metadata, binary-data, unknown inline) — skip.
 
 
-def _walk_toc(toc_elem: ET.Element, resolver: StyleResolver, blocks: list[Block]) -> None:
+def _walk_toc(
+    toc_elem: ET.Element,
+    resolver: StyleResolver,
+    blocks: list[Block],
+    footnotes: list[Footnote],
+) -> None:
     """Extract a rendered generated index (TOC / table / object / bibliography):
     its title and entry paragraphs.
 
@@ -193,20 +246,28 @@ def _walk_toc(toc_elem: ET.Element, resolver: StyleResolver, blocks: list[Block]
     """
     for child in toc_elem:
         if child.tag == _TEXT_INDEX_BODY:
-            _walk_into(child, resolver, blocks, 0)
+            _walk_into(child, resolver, blocks, 0, footnotes)
         elif child.tag == _TEXT_INDEX_TITLE:
-            _process_block(child, resolver, blocks, 0)
+            _process_block(child, resolver, blocks, 0, footnotes)
 
 
 def _walk_into(
-    container: ET.Element, resolver: StyleResolver, blocks: list[Block], depth: int
+    container: ET.Element,
+    resolver: StyleResolver,
+    blocks: list[Block],
+    depth: int,
+    footnotes: list[Footnote],
 ) -> None:
     for child in container:
-        _process_block(child, resolver, blocks, depth)
+        _process_block(child, resolver, blocks, depth, footnotes)
 
 
 def _walk_list(
-    list_elem: ET.Element, resolver: StyleResolver, blocks: list[Block], depth: int
+    list_elem: ET.Element,
+    resolver: StyleResolver,
+    blocks: list[Block],
+    depth: int,
+    footnotes: list[Footnote],
 ) -> None:
     style_name = list_elem.get(q("text", "style-name"))
     ordered = resolver.list_is_ordered(style_name, depth + 1)
@@ -214,7 +275,7 @@ def _walk_list(
         if item.tag in (_TEXT_LIST_HEADER, _TEXT_LIST_FOOTER):
             # A list's intro/outro prose — content, not an item (150
             # list-headers in the corpus; LO wraps them in text:p).
-            _walk_into(item, resolver, blocks, depth)
+            _walk_into(item, resolver, blocks, depth, footnotes)
             continue
         if item.tag != _TEXT_LIST_ITEM:
             continue
@@ -236,13 +297,17 @@ def _walk_list(
                         item_ordered = resolver.list_is_ordered(lsn, level + 1)
                 blocks.append(
                     ListItem(
-                        level=level, ordered=item_ordered, runs=_paragraph_runs(child, resolver)
+                        level=level,
+                        ordered=item_ordered,
+                        runs=_paragraph_runs(child, resolver, footnotes),
                     )
                 )
+            elif child.tag == _TEXT_NOTE:
+                _collect_note(child, resolver, footnotes)
             elif child.tag == _TEXT_LIST:
-                _walk_list(child, resolver, blocks, depth + 1)
+                _walk_list(child, resolver, blocks, depth + 1, footnotes)
             elif _local(child.tag) in _BLOCK_LOCAL:
-                _process_block(child, resolver, blocks, depth)
+                _process_block(child, resolver, blocks, depth, footnotes)
 
 
 def _int_attr(elem: ET.Element, name: str, default: int, cap: int) -> int:
@@ -268,7 +333,9 @@ def _iter_table_rows(table_elem: ET.Element) -> Iterator[ET.Element]:
                     yield row
 
 
-def _walk_table(table_elem: ET.Element, resolver: StyleResolver) -> Table:
+def _walk_table(
+    table_elem: ET.Element, resolver: StyleResolver, footnotes: list[Footnote]
+) -> Table:
     rows: list[list[list[Block]]] = []
     # Budget counts repeat-expansion only (see _walk_sheet in spreadsheet.py):
     # literal cells are bounded by the part-size cap, expansion by _limits.py.
@@ -281,7 +348,7 @@ def _walk_table(table_elem: ET.Element, resolver: StyleResolver) -> Table:
                 continue
             col_repeat = _int_attr(cell, q("table", "number-columns-repeated"), 1, cap=1000)
             covered = cell.tag == _COVERED_CELL
-            content = [] if covered else _walk_blocks(cell, resolver)
+            content = [] if covered else _walk_blocks(cell, resolver, footnotes)
             # Budget the expansion beyond the literal cell only; repeats
             # collapse to 1 once it runs out — content kept, expansion stops.
             extra = min(col_repeat - 1, MAX_EXPANDED_CELLS - expanded)
@@ -301,9 +368,11 @@ def _walk_table(table_elem: ET.Element, resolver: StyleResolver) -> Table:
     return Table(rows=rows, header=None)
 
 
-def _walk_blocks(container: ET.Element, resolver: StyleResolver) -> list[Block]:
+def _walk_blocks(
+    container: ET.Element, resolver: StyleResolver, footnotes: list[Footnote]
+) -> list[Block]:
     blocks: list[Block] = []
-    _walk_into(container, resolver, blocks, 0)
+    _walk_into(container, resolver, blocks, 0, footnotes)
     return blocks
 
 
@@ -327,12 +396,13 @@ def extract_odt(
     caller does this). *meta_root* (parsed ``meta.xml``) supplies ``dc:title``.
     """
     blocks: list[Block] = []
+    footnotes: list[Footnote] = []
     title: str | None = None
     body = content_root.find(_OFFICE_BODY)
     if body is not None:
         text = body.find(_OFFICE_TEXT)
         if text is not None:
-            _walk_into(text, resolver, blocks, 0)
+            _walk_into(text, resolver, blocks, 0, footnotes)
         if meta_root is not None:
             # dc:title lives under office:meta, NOT as a direct child of the
             # document-meta root — a plain find() here never matched.
@@ -343,4 +413,4 @@ def extract_odt(
                     title = dc_text
         if title is None:
             title = _find_title_paragraph(body, resolver)
-    return Document(kind="odt", title=title, blocks=blocks)
+    return Document(kind="odt", title=title, blocks=blocks, footnotes=footnotes)

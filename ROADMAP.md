@@ -63,8 +63,15 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
 - [ ] Flat ODF support (`.fodt`/`.fods`/`.fodp` — single-file XML):
       currently a clear `OdfError`; real support needs single-file
       dispatch + automatic-styles wiring through `StyleResolver`.
-- [ ] Image/embedded-object placeholders (`![alt]`), comments,
-      footnotes/endnotes — plan §1 out-of-scope list.
+- [ ] Image/embedded-object placeholders (`![alt]`), comments — plan §1
+      out-of-scope list.
+- [x] **Footnotes/endnotes** — done 2026-12: `<text:note>` records as
+      `Document.footnotes` (id + body blocks), referenced in the flow by
+      empty runs carrying the note id. Both placements work — inline inside
+      a paragraph (body used to splice mid-sentence) and block-level between
+      paragraphs (used to be dropped silently); separators are skipped and
+      citation markers never leak. Markdown renders GFM `[^id]` + end
+      definitions; plain text appends a `Footnotes:` section.
 - [x] **Empty-text hyperlink targets** — done 2026-12: an anchor whose visible
       text is empty/whitespace now surfaces its href as the run text in the
       writer, so the URL reaches Markdown and plain text instead of vanishing

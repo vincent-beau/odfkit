@@ -191,6 +191,78 @@ def test_underline_style_resolution() -> None:
     assert "<u>underlined</u>" in to_markdown(doc)
 
 
+def test_footnote_inline_placement() -> None:
+    # LO-style: the <text:note> sits inside the paragraph. Its body used to
+    # splice into the sentence; now it becomes a reference run plus a
+    # document-level Footnote.
+    body = (
+        '<text:p>Before <text:note text:id="ftn1" text:note-class="footnote">'
+        "<text:note-body><text:p>Footnote content here.</text:p>"
+        "</text:note-body></text:note> after.</text:p>"
+    )
+    doc = extract(odf_bytes("odt", odt_xml(body)))
+    para = doc.blocks[0]
+    assert isinstance(para, Paragraph)
+    refs = [r for r in para.runs if r.footnote]
+    assert [r.footnote for r in refs] == ["ftn1"]
+    assert refs[0].text == ""
+    assert len(doc.footnotes) == 1
+    assert doc.footnotes[0].id == "ftn1"
+    md = to_markdown(doc)
+    assert "Before [^ftn1] after." in md
+    assert md.rstrip().endswith("[^ftn1]: Footnote content here.")
+    # the footnote text no longer splices into the sentence
+    assert "Before Footnote content here. after." not in to_text(doc)
+
+
+def test_footnote_sibling_placement_and_multi_paragraph_body() -> None:
+    # A note between paragraphs has no inline reference position — it must
+    # still not be dropped, and a multi-paragraph body flattens into one
+    # definition line.
+    body = (
+        "<text:p>First.</text:p>"
+        '<text:note text:id="ftn2"><text:note-body>'
+        "<text:p>First para.</text:p><text:p>Second para.</text:p>"
+        "</text:note-body></text:note>"
+        "<text:p>Second.</text:p>"
+    )
+    doc = extract(odf_bytes("odt", odt_xml(body)))
+    assert [b.text for b in doc.blocks] == ["First.", "Second."]
+    assert len(doc.footnotes) == 1
+    assert doc.footnotes[0].id == "ftn2"
+    assert "First para. Second para." in to_markdown(doc)
+
+
+def test_footnote_separator_skipped() -> None:
+    # text:note-class="separator" is an invisible page-break mark, not prose.
+    body = (
+        "<text:p>Text "
+        '<text:note text:id="sep1" text:note-class="separator">'
+        "<text:note-body><text:p>separator junk</text:p></text:note-body>"
+        "</text:note> more.</text:p>"
+    )
+    doc = extract(odf_bytes("odt", odt_xml(body)))
+    assert doc.footnotes == []
+    assert "separator junk" not in to_markdown(doc)
+    assert not any(r.footnote for b in doc.blocks if isinstance(b, Paragraph) for r in b.runs)
+
+
+def test_note_citation_does_not_leak() -> None:
+    # The citation marker inside a note body is not prose.
+    body = (
+        "<text:p>Text "
+        '<text:note text:id="ftn3"><text:note-body>'
+        "<text:note-citation>3</text:note-citation>"
+        "<text:p>Real footnote.</text:p>"
+        "</text:note-body></text:note> end.</text:p>"
+    )
+    doc = extract(odf_bytes("odt", odt_xml(body)))
+    fn = doc.footnotes[0]
+    assert len(fn.blocks) == 1
+    assert isinstance(fn.blocks[0], Paragraph)
+    assert fn.blocks[0].text == "Real footnote."
+
+
 def test_idempotent_and_equal() -> None:
     a = extract(FIXTURES / "rich.odt")
     b = extract(FIXTURES / "rich.odt")

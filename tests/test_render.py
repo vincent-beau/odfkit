@@ -6,7 +6,7 @@ tests build synthetic Documents rather than files.
 
 import json
 
-from odfkit import Document, Heading, ListItem, Paragraph, Run, Sheet, Table
+from odfkit import Document, Footnote, Heading, ListItem, Paragraph, Run, Sheet, Table
 from odfkit.render import to_json, to_markdown, to_text
 
 
@@ -136,13 +136,31 @@ def test_json_roundtrip() -> None:
                         "strikethrough": False,
                         "underline": False,
                         "link": None,
+                        "footnote": None,
                     }
                 ]
             }
         ],
         "sheets": [],
         "slides": [],
+        "footnotes": [],
     }
+
+
+def test_footnote_rendering() -> None:
+    # Reference runs render as GFM markers inline; definitions land at the
+    # document end. Plain text keeps the flow clean and appends a section.
+    doc = Document(
+        kind="odt",
+        blocks=[Paragraph(runs=[Run("Before "), Run("", footnote="ftn1"), Run(" after.")])],
+        footnotes=[Footnote(id="ftn1", blocks=[Paragraph(runs=[Run("Note text.")])])],
+    )
+    md = to_markdown(doc)
+    assert "Before [^ftn1] after." in md
+    assert md.rstrip().endswith("[^ftn1]: Note text.")
+    txt = to_text(doc)
+    assert "Before  after." in txt  # no inline marker in plain text
+    assert "Footnotes:\n[ftn1] Note text." in txt
 
 
 def test_empty_document_renders_empty() -> None:

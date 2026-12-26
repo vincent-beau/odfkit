@@ -70,7 +70,7 @@ Exit codes: `0` success, `2` broken/unreadable input (message on stderr).
 
 | Extension | Kind | Status | Notes |
 |---|---|---|---|
-| `.odt` | `odt` | ✅ | Headings (incl. HTML-import style chains), ordered/bullet lists incl. nesting (incl. unstyled nested lists), tables (merged cells counted, nested tables), rendered tables of content, tracked changes as the "accept all changes" view, bold/italic/strikethrough/underline runs, hyperlinks, line breaks, tabs, sections, document title |
+| `.odt` | `odt` | ✅ | Headings (incl. HTML-import style chains), ordered/bullet lists incl. nesting (incl. unstyled nested lists), tables (merged cells counted, nested tables), rendered tables of content, tracked changes as the "accept all changes" view, bold/italic/strikethrough/underline runs, hyperlinks, footnotes/endnotes, line breaks, tabs, sections, document title |
 | `.ods` | `ods` | ✅ | All sheets, value-type dispatch (string/float/percentage/currency/date/time/boolean), cached formula results, merged (covered) cells, LibreOffice padding collapse, used-range trim |
 | `.odp` | `odp` | ⚠️ best-effort | Slides, titles, body text as blocks (tables, nested lists and run formatting survive), speaker notes (both LibreOffice shapes: inline `presentation:notes` sections and legacy notes pages); field placeholders (`<numéro>`) excluded; title detection heuristic. Validated against a real text-heavy LO-generated deck + ODF TC test decks |
 
@@ -135,7 +135,7 @@ tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 94 tests, ~2 s
+pytest                                # 99 tests, ~2 s
 ruff check odfkit/ tests/ contrib/ && ruff format odfkit/ tests/ contrib/
 mypy                                  # strict, odfkit/ only
 tests/make_fixtures.sh                # regenerate fixtures (needs soffice)

@@ -22,13 +22,14 @@ from __future__ import annotations
 
 from xml.etree import ElementTree as ET
 
-from ._blocks import Block, Document, Slide, Table
+from ._blocks import Block, Document, Footnote, Slide, Table
 from ._namespaces import q
 from ._styles import StyleResolver
 from .writer import (
     _BLOCK_LOCAL,
     _INDEX_CONTAINER_LOCALS,
     _TEXT_INDEX_TITLE,
+    _TEXT_NOTE,
     _local,
     _process_block,
 )
@@ -137,7 +138,12 @@ def _frame_text(frame: ET.Element) -> str:
     return " ".join(t for t in ("".join(p.itertext()).strip() for p in frame.iter(_TEXT_P)) if t)
 
 
-def _slide_blocks(page: ET.Element, resolver: StyleResolver, skip: frozenset[int]) -> list[Block]:
+def _slide_blocks(
+    page: ET.Element,
+    resolver: StyleResolver,
+    skip: frozenset[int],
+    footnotes: list[Footnote],
+) -> list[Block]:
     """Body blocks of one slide.
 
     Walks the page tree, recursing through the drawing containers (frames,
@@ -157,8 +163,9 @@ def _slide_blocks(page: ET.Element, resolver: StyleResolver, skip: frozenset[int
                 _local(tag) in _BLOCK_LOCAL
                 or _local(tag) in _INDEX_CONTAINER_LOCALS
                 or tag == _TEXT_INDEX_TITLE
+                or tag == _TEXT_NOTE  # collect, never splice footnote text into the slide
             ):
-                _process_block(child, resolver, blocks, 0)
+                _process_block(child, resolver, blocks, 0, footnotes)
             else:
                 walk(child)
 
@@ -176,6 +183,7 @@ def _block_text(block: Block) -> str:
 def extract_odp(content_root: ET.Element, resolver: StyleResolver) -> Document:
     """Extract an ODP :class:`Document` (best-effort) from ``content.xml``."""
     slides: list[Slide] = []
+    footnotes: list[Footnote] = []
     for page in (p for p in content_root.iter() if p.tag == _DRAW_PAGE):
         style_name = resolver.normalize(page.get(q("draw", "style-name")) or "").lower()
         # Old-style notes page: attach its text to the previous slide.
@@ -188,7 +196,7 @@ def extract_odp(content_root: ET.Element, resolver: StyleResolver) -> Document:
             continue
         skip = _skip_ids(page)
         notes = _notes_from_section(page)
-        blocks = _slide_blocks(page, resolver, skip)
+        blocks = _slide_blocks(page, resolver, skip, footnotes)
         title = _find_title(page, resolver, skip)
         if title is not None:
             # The title's own paragraph(s) are the title, not body — drop
@@ -198,4 +206,4 @@ def extract_odp(content_root: ET.Element, resolver: StyleResolver) -> Document:
         # Index counts slides, not raw pages — skipped notes pages must not
         # create gaps (the renderer's "Slide N" fallback reads this).
         slides.append(Slide(index=len(slides), title=title, body=blocks, notes=notes))
-    return Document(kind="odp", slides=slides)
+    return Document(kind="odp", slides=slides, footnotes=footnotes)

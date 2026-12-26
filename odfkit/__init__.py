@@ -17,7 +17,7 @@ from __future__ import annotations
 import zipfile
 from xml.etree import ElementTree as ET
 
-from ._blocks import Document, Heading, ListItem, Paragraph, Run, Sheet, Slide, Table
+from ._blocks import Document, Footnote, Heading, ListItem, Paragraph, Run, Sheet, Slide, Table
 from ._namespaces import q
 from ._styles import StyleResolver
 from ._zip import OdfError, Source, open_odf, parse_xml, read_part
@@ -37,6 +37,7 @@ __all__ = [
     "Table",
     "Sheet",
     "Slide",
+    "Footnote",
     "__version__",
 ]
 
