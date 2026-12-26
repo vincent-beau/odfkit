@@ -108,7 +108,13 @@ def _inline_runs(
             runs.extend(_inline_runs(child, fmt, resolver, link))
         elif tag == _TEXT_A:
             href = child.get(q("xlink", "href"))
-            runs.extend(_inline_runs(child, base, resolver, href or link))
+            sub = _inline_runs(child, base, resolver, href or link)
+            if href and not any(r.text.strip() for r in sub):
+                # Empty visible text: surface the target so the URL is not
+                # lost — LO prints the href for such links (oracle-campaign
+                # finding: title-page boilerplate URLs).
+                sub = [Run(text=href, link=href)]
+            runs.extend(sub)
         elif tag == _TEXT_S:  # <text:s> = one or more spaces (c clamped: expansion vector)
             n = clamp_int(child.get(q("text", "c")), MAX_TEXT_SPACES)
             add(" " * (1 if n is None else n), base, link)

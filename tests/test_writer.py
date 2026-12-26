@@ -146,6 +146,25 @@ def test_hyperlink_run() -> None:
     assert link_runs[0].link == "https://example.com"
 
 
+def test_empty_link_text_surfaces_target() -> None:
+    # An anchor whose visible text is empty (or whitespace-only) would vanish:
+    # the writer skips empty text, losing the href. LO prints the href for such
+    # links, so surface the target as the run text (title-page boilerplate case).
+    body = (
+        '<text:p>see <text:a xlink:href="https://empty"></text:a> and '
+        '<text:a xlink:href="https://ws"> </text:a> done</text:p>'
+    )
+    doc = extract(odf_bytes("odt", odt_xml(body)))
+    para = doc.blocks[0]
+    assert isinstance(para, Paragraph)
+    by_link = {r.link: r for r in para.runs if r.link}
+    assert by_link["https://empty"].text == "https://empty"
+    assert by_link["https://ws"].text == "https://ws"
+    # The recovered URL reaches both renderers.
+    assert "https://empty" in to_text(doc)
+    assert "https://empty" in to_markdown(doc)
+
+
 def test_idempotent_and_equal() -> None:
     a = extract(FIXTURES / "rich.odt")
     b = extract(FIXTURES / "rich.odt")

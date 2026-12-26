@@ -61,10 +61,10 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
       dispatch + automatic-styles wiring through `StyleResolver`.
 - [ ] Image/embedded-object placeholders (`![alt]`), comments,
       footnotes/endnotes — plan §1 out-of-scope list.
-- [ ] Empty-text hyperlink targets: a link whose visible text is empty
-      (title-page boilerplate URLs) renders as nothing in text output;
-      LO's own export prints the href. Consider emitting the target when
-      the run text is empty (oracle campaign finding).
+- [x] **Empty-text hyperlink targets** — done 2026-12: an anchor whose visible
+      text is empty/whitespace now surfaces its href as the run text in the
+      writer, so the URL reaches Markdown and plain text instead of vanishing
+      (matches LO's text export; oracle-campaign finding).
 
 ## Robustness & performance
 

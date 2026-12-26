@@ -132,7 +132,7 @@ tests/realworld/fuzz.py 3000 42  # mutation fuzz: OdfError-or-clean only
 
 ```bash
 pip install -e ".[dev]"
-pytest                                # 91 tests, ~2 s
+pytest                                # 92 tests, ~2 s
 ruff check odfkit/ tests/ contrib/ && ruff format odfkit/ tests/ contrib/
 mypy                                  # strict, odfkit/ only
 tests/make_fixtures.sh                # regenerate fixtures (needs soffice)

@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `**ab**` instead of `**a****b**`. Content-preserving — plain text and JSON
   keep the raw span structure.
 
+### Fixed
+
+- **Empty-text hyperlink targets are no longer lost**: an anchor whose visible
+  text is empty (or whitespace-only) now surfaces its href as the run text, so
+  the URL reaches Markdown and plain text instead of vanishing — matching LO's
+  own text export (oracle-campaign finding).
+
 ## [0.1.0] - 2026-12-26
 
 ### Security
