@@ -18,11 +18,10 @@ campaign against 116 real files):
   per list style; odfkit renders every ordered list as "1." (content
   identical — preserving number formats is a ROADMAP item). Stripped by
   ``LIST_MARKER``; the stripped content must still be found to count.
-  The same vocabulary surfaces as bare outline numbers with no text
-  ("19.381  ") for headings in large spec docs, and mid-line when LO
-  merges a table cell with numbered list items onto one export line
-  ("Figure 3: <tab> 10 attribute draw:end-guide ...") — anchored
-  stripping cannot catch those; the content is on both sides.
+  The same vocabulary surfaces mid-line when LO merges a table cell with
+  numbered list items onto one export line ("Figure 3: <tab> 10 attribute
+  draw:end-guide ...") — anchored stripping cannot catch those; the content
+  is on both sides.
 - Figure/entry numbers are ``text:sequence`` fields: odfkit renders the
   cached value stored in the ODF; LO recomputes them at export (numbers
   may differ between the two, text never does).
@@ -34,13 +33,23 @@ campaign against 116 real files):
   own order (e.g. a nested header renders "Pattern Example Meaning" where
   odfkit's flatten yields "Pattern Example UI Exchange Meaning"); cell
   content is preserved on both sides, ordering differs.
-- Empty-text hyperlinks: LO's txt export prints the ``xlink:href`` of a
-  link with no visible text (title-page boilerplate URLs); odfkit's model
-  is text-first, so such targets render as nothing (ROADMAP item).
+- Empty-text hyperlinks: resolved — LO's txt export prints nothing for an
+  empty anchor and the anchor's own text for a whitespace-only one; odfkit
+  matches both (0.1.1's href-surfacing was reverted after re-verification
+  against LO 26.8; see CHANGELOG).
 - Formula objects render as ``()`` in LO's export (the ODF stores no text
   for them); embedded objects/formulas are out of v1 scope.
-- Header/footer text, footnotes/endnotes and TOC page-number fields differ
-  by design (v1 scope; see ROADMAP).
+- Cross-reference and auto-number fields (``text:reference-ref``,
+  ``text:sequence``, ``text:page-number``): LO re-resolves them at export
+  time (chapter numbers, list positions, page numbers); odfkit keeps the
+  stored display text or skips the placeholder by design. Heavily edited
+  spec drafts drift apart: a standalone "19.381" line in the v1.4 schema
+  parts is a number found nowhere in the stored text — LO resolved a
+  field, odfkit kept the stored value. A "Page 0" field paragraph renders
+  as bare "Page" (placeholder skipped).
+- Header/footer text differs by design (v1 scope; see ROADMAP).
+  Footnotes/endnotes are now extracted and rendered; the corpus contains no
+  note elements, so the campaign cannot verify them.
 
 Usage:
     tests/realworld/oracle.py file.odt|file.ods [...]

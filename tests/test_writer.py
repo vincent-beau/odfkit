@@ -146,10 +146,12 @@ def test_hyperlink_run() -> None:
     assert link_runs[0].link == "https://example.com"
 
 
-def test_empty_link_text_surfaces_target() -> None:
-    # An anchor whose visible text is empty (or whitespace-only) would vanish:
-    # the writer skips empty text, losing the href. LO prints the href for such
-    # links, so surface the target as the run text (title-page boilerplate case).
+def test_empty_link_text_renders_as_lo_does() -> None:
+    # 0.1.1 surfaced the href of empty/whitespace anchors, believing LO's text
+    # export prints the target. Re-verified against LO 26.8 (controlled probe +
+    # oracle re-run): LO prints nothing for an empty anchor and the anchor's own
+    # text for a whitespace one — the December finding was a misattribution.
+    # Surfacing split prose lines ("See also FIND#FIND, ...") and broke matches.
     body = (
         '<text:p>see <text:a xlink:href="https://empty"></text:a> and '
         '<text:a xlink:href="https://ws"> </text:a> done</text:p>'
@@ -157,12 +159,13 @@ def test_empty_link_text_surfaces_target() -> None:
     doc = extract(odf_bytes("odt", odt_xml(body)))
     para = doc.blocks[0]
     assert isinstance(para, Paragraph)
-    by_link = {r.link: r for r in para.runs if r.link}
-    assert by_link["https://empty"].text == "https://empty"
-    assert by_link["https://ws"].text == "https://ws"
-    # The recovered URL reaches both renderers.
-    assert "https://empty" in to_text(doc)
-    assert "https://empty" in to_markdown(doc)
+    # No href leaks into the rendered text…
+    assert "https://empty" not in to_text(doc)
+    assert "https://empty" not in to_markdown(doc)
+    # …and the whitespace anchor keeps its own visible text and link attribute.
+    ws_runs = [r for r in para.runs if r.link == "https://ws"]
+    assert len(ws_runs) == 1
+    assert ws_runs[0].text == " "
 
 
 def test_underline_style_resolution() -> None:

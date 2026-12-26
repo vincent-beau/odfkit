@@ -72,10 +72,10 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
       paragraphs (used to be dropped silently); separators are skipped and
       citation markers never leak. Markdown renders GFM `[^id]` + end
       definitions; plain text appends a `Footnotes:` section.
-- [x] **Empty-text hyperlink targets** — done 2026-12: an anchor whose visible
-      text is empty/whitespace now surfaces its href as the run text in the
-      writer, so the URL reaches Markdown and plain text instead of vanishing
-      (matches LO's text export; oracle-campaign finding).
+- [x] **Empty-text hyperlink targets** — resolved 2026-12 (revised): 0.1.1
+      surfaced hrefs of empty/whitespace anchors, but re-verification against
+      LO 26.8 (controlled probe + 122-file oracle re-run) showed LO does not
+      print them — reverted; anchors render their own text again.
 
 ## Robustness & performance
 

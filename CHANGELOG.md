@@ -6,6 +6,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Footnote/endnote extraction**: `<text:note>` elements are recorded as
+  `Document.footnotes` (a `Footnote` with id + body blocks) and referenced
+  in the flow by empty runs carrying the note id. Inline notes no longer
+  splice their body into the sentence, block-level notes between paragraphs
+  are no longer dropped, and separators (`text:note-class="separator"`) are
+  skipped. Markdown renders GFM `[^id]` references with definitions at the
+  document end; plain text appends a `Footnotes:` section.
+
+### Fixed
+
+- **Empty-text link handling corrected (reverts a 0.1.1 change)**: 0.1.1
+  surfaced the href of anchors with empty or whitespace-only visible text,
+  on the belief that LO's text export prints the target. Re-verification
+  against LO 26.8 — a controlled probe plus a 122-file oracle re-run —
+  shows LO prints nothing for an empty anchor and the anchor's own text
+  for a whitespace one; the URLs seen in December's LO exports were
+  literal visible text elsewhere in the document. Surfacing is reverted:
+  such anchors render their own text again. The old behavior split lines
+  mid-prose on HTML-imported documents (e.g. `See also FIND#FIND,
+  LEFTB#LEFTB`) and broke oracle matches.
+
 ## [0.1.1] - 2026-12-26
 
 ### Added
@@ -16,13 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Run.underline` and render as `<u>…</u>` in Markdown, which has no native
   underline syntax. Direct `<text:u>` elements remain unstyled, like
   `<text:b>`/`<text:i>`.
-- **Footnote/endnote extraction**: `<text:note>` elements are recorded as
-  `Document.footnotes` (a `Footnote` with id + body blocks) and referenced
-  in the flow by empty runs carrying the note id. Inline notes no longer
-  splice their body into the sentence, block-level notes between paragraphs
-  are no longer dropped, and separators (`text:note-class="separator"`) are
-  skipped. Markdown renders GFM `[^id]` references with definitions at the
-  document end; plain text appends a `Footnotes:` section.
 
 ### Changed
 

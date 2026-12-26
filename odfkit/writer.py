@@ -139,13 +139,10 @@ def _inline_runs(
             runs.extend(_inline_runs(child, fmt, resolver, link, footnotes))
         elif tag == _TEXT_A:
             href = child.get(q("xlink", "href"))
-            sub = _inline_runs(child, base, resolver, href or link, footnotes)
-            if href and not any(r.text.strip() for r in sub):
-                # Empty visible text: surface the target so the URL is not
-                # lost — LO prints the href for such links (oracle-campaign
-                # finding: title-page boilerplate URLs).
-                sub = [Run(text=href, link=href)]
-            runs.extend(sub)
+            # Empty/whitespace-only anchors render their own text or nothing,
+            # exactly like LO's txt export — do NOT surface the href (the 0.1.1
+            # experiment was reverted; see CHANGELOG for the re-verification).
+            runs.extend(_inline_runs(child, base, resolver, href or link, footnotes))
         elif tag == _TEXT_NOTE:
             note_id = _collect_note(child, resolver, footnotes)
             if note_id is not None:
