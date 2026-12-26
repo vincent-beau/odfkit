@@ -19,9 +19,39 @@ __all__ = ["to_markdown", "to_text", "to_json"]
 # --------------------------------------------------------------------------
 # Markdown
 # --------------------------------------------------------------------------
+def _merge_runs(runs: list[Run]) -> list[Run]:
+    """Collapse adjacent runs sharing identical formatting.
+
+    LibreOffice splits prose into many small spans, so two adjacent bold runs
+    would render as ``**a****b**`` instead of ``**ab**``. Run boundaries carry
+    no meaning, so merging is content-preserving. Only Markdown needs this:
+    plain text concatenates run text, and JSON keeps the raw spans.
+    """
+    merged: list[Run] = []
+    for r in runs:
+        if merged:
+            p = merged[-1]
+            if (p.bold, p.italic, p.strikethrough, p.link) == (
+                r.bold,
+                r.italic,
+                r.strikethrough,
+                r.link,
+            ):
+                merged[-1] = Run(
+                    text=p.text + r.text,
+                    bold=p.bold,
+                    italic=p.italic,
+                    strikethrough=p.strikethrough,
+                    link=p.link,
+                )
+                continue
+        merged.append(r)
+    return merged
+
+
 def _runs_md(runs: list[Run]) -> str:
     out: list[str] = []
-    for r in runs:
+    for r in _merge_runs(runs):
         t = r.text
         if not t:
             continue

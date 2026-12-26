@@ -48,9 +48,10 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
       their levels, `text:h` in slides is no longer dropped, and run
       formatting (bold/italic/links) survives. Title/notes remain strings;
       title detection stays heuristic (frame class/style name).
-- [ ] Merge adjacent same-format runs (cosmetic: Markdown output shows
-      `**a****b**` artifacts where LO emits many small formatted runs;
-      content is correct, rendering is ugly).
+- [x] **Merge adjacent same-format runs** — done 2026-12: `_merge_runs` in
+      `render.py` collapses runs sharing bold/italic/strikethrough/link before
+      Markdown wrapping, so LO's fragmented spans render `**ab**` not
+      `**a****b**`. Content-preserving; plain text and JSON keep raw spans.
 - [ ] Preserve list number formats: LO styles number some lists with
       letters/Roman numerals ("A)", "i."); odfkit renders every ordered
       list as "1." (content identical — campaign finding on the formula

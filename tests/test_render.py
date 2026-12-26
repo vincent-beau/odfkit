@@ -57,6 +57,35 @@ def test_heading_markers_no_double_emphasis() -> None:
     assert to_markdown(doc) == "### Head"
 
 
+def test_markdown_merges_adjacent_same_format_runs() -> None:
+    # LO splits prose into many spans; adjacent identical formatting must
+    # render as one emphasis, not **a****b**.
+    doc = _doc(Paragraph(runs=[Run("a", bold=True), Run("b", bold=True)]))
+    assert to_markdown(doc) == "**ab**"
+
+
+def test_markdown_merges_run_chain_of_three() -> None:
+    doc = _doc(Paragraph(runs=[Run("a", bold=True), Run("b", bold=True), Run("c", bold=True)]))
+    assert to_markdown(doc) == "**abc**"
+
+
+def test_markdown_merges_adjacent_italic_and_strike_runs() -> None:
+    ital = _doc(Paragraph(runs=[Run("a", italic=True), Run("b", italic=True)]))
+    assert to_markdown(ital) == "*ab*"
+    strike = _doc(Paragraph(runs=[Run("a", strikethrough=True), Run("b", strikethrough=True)]))
+    assert to_markdown(strike) == "~~ab~~"
+
+
+def test_markdown_merges_adjacent_link_runs() -> None:
+    doc = _doc(Paragraph(runs=[Run("cli", link="https://x"), Run("ck", link="https://x")]))
+    assert to_markdown(doc) == "[click](https://x)"
+
+
+def test_markdown_does_not_merge_different_format_runs() -> None:
+    doc = _doc(Paragraph(runs=[Run("a", bold=True), Run("b")]))
+    assert to_markdown(doc) == "**a**b"
+
+
 def test_plain_text_strips_markdown() -> None:
     doc = _doc(
         Heading(level=2, runs=[Run("Head")]),

@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Markdown merges adjacent same-format runs**: LibreOffice splits prose into
+  many small spans; the renderer now collapses runs sharing identical
+  bold/italic/strikethrough/link before wrapping, so fragmented input yields
+  `**ab**` instead of `**a****b**`. Content-preserving — plain text and JSON
+  keep the raw span structure.
+
 ## [0.1.0] - 2026-12-26
 
 ### Security
