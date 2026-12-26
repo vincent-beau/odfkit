@@ -7,7 +7,7 @@ or exhausts memory — an 833-byte ODS of this shape took down docling's ODS
 reader (docling#5485 and friends). The budget therefore counts only cells
 *created by repeat expansion* (the unbounded vector): when it runs out,
 expansion collapses and whatever literal content the file actually holds is
-kept — graceful degradation (``agents.md`` §2 rule 2), never an exception,
+kept — graceful degradation, never an exception,
 never a hang. Literal XML cells are bounded by the part-size cap in ``_zip``
 instead, so legitimate large files are never truncated (a real-world 50k-row
 sheet hit the old flat budget — 2026-12 campaign).

@@ -1,8 +1,8 @@
 """ODF XML namespace constants and the qualified-name helper.
 
 Every ODF element/attribute lives in a namespace. Hard-coding the URIs here
-means the rest of the code never writes a raw ``{urn:...}tag`` string (see
-``agents.md`` §4). Append new namespaces; never rename existing keys.
+means the rest of the code never writes a raw ``{urn:...}tag`` string.
+Append new namespaces; never rename existing keys.
 """
 
 from __future__ import annotations

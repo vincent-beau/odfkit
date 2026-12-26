@@ -4,7 +4,7 @@ An ODF file is a ZIP archive. This module opens it from a path or bytes, reads
 individual XML parts with a decompression-size guard (zip-bomb protection), and
 parses XML with clean error handling.
 
-Failure policy (``agents.md`` §2 rule 2): a *genuinely broken* container (not a
+Failure policy: a *genuinely broken* container (not a
 ZIP, missing/unparseable ``content.xml``, absurd part size) raises
 :class:`OdfError` with a clear message. Malformed *optional* parts are the
 caller's call to skip — see :func:`parse_xml`, which raises ``OdfError`` so the

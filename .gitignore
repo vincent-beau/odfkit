@@ -44,6 +44,6 @@ implementation_plan.md
 # Test artifacts / user data (never commit)
 tests/realworld/corpus/
 tests/fixtures/corpus/*
-# ...except the deterministic synthetic robustness-gate file (agents.md §5.4)
+# ...except the deterministic synthetic robustness-gate file
 !tests/fixtures/corpus/random-bytes.odt
 *.odg

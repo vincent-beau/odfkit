@@ -1,7 +1,7 @@
 """Renderers: Markdown escaping/grouping, plain text, JSON round-trip.
 
-All three consume the block model only — extractors never format (agents.md
-§2 rule 4), so these tests build synthetic Documents rather than files.
+All three consume the block model only — extractors never format, so these
+tests build synthetic Documents rather than files.
 """
 
 import json

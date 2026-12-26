@@ -1,7 +1,7 @@
 """Renderers: turn the block model into Markdown, plain text, or JSON.
 
 This is the *only* module that produces formatted output strings — extractors
-never do (``agents.md`` §2 rule 4). Keeping rendering separate means the same
+never do. Keeping rendering separate means the same
 extraction can feed an LLM (Markdown), a diff/log (plain text), or a program
 (JSON) without re-parsing.
 """

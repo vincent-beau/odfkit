@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate tests/fixtures/*.od{t,s} from the source documents in
 # tests/fixtures/source/ using LibreOffice, plus the deterministic
-# random-bytes corpus file (agents.md §5).
+# random-bytes corpus file.
 #
 # Golden fixtures are regenerated, never hand-edited — this script is the
 # source of truth for provenance. Requires `soffice` on PATH.
@@ -24,7 +24,7 @@ for pair in "rich.docx:odt" "merge.docx:odt" "edge.docx:odt" "data.xlsx:ods"; do
     --convert-to "$fmt" --outdir "$OUT" "$SRC/$src"
 done
 
-# Deterministic non-ZIP bytes for the robustness gate (agents.md §5.4).
+# Deterministic non-ZIP bytes for the robustness gate.
 # Fixed seed: regenerating must not churn the committed file.
 "$PY" - <<'PYEOF'
 import pathlib

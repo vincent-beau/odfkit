@@ -127,5 +127,5 @@ def extract(source: Source) -> Document:
     except RecursionError as exc:
         # Pathologically deep XML nesting can exhaust the parser/walker stack.
         # That is malformed input, not a bug — report it as the one exception
-        # type extract() documents (agents.md §2 rule 2).
+        # type extract() documents.
         raise OdfError("ODF document is too deeply nested to extract") from exc

@@ -1,8 +1,8 @@
 """ODT (``.odt``) text extractor: walks ``office:text`` into the block model.
 
 Produces :class:`~odfkit._blocks.Paragraph` / :class:`Heading` / :class:`ListItem`
-/ :class:`Table` blocks. Never emits Markdown — that is ``render.py``'s job
-(``agents.md`` §2 rule 4). Degrades gracefully on unknown elements.
+/ :class:`Table` blocks. Never emits Markdown — that is ``render.py``'s job.
+Degrades gracefully on unknown elements.
 
 The caller (:func:`odfkit.extract`) builds a :class:`StyleResolver` from both
 ``content.xml`` and the optional ``styles.xml`` part and passes it in, so list
@@ -83,7 +83,7 @@ def _inline_runs(
     """Flatten an element's inline content into :class:`Run` spans.
 
     Captures ``.text`` *and* every child's ``.tail`` — dropping tails is the
-    classic cause of vanished words (``agents.md`` §4). Resolves bold/italic/
+    classic cause of vanished words. Resolves bold/italic/
     strike from character styles and hyperlinks from ``<text:a>``.
     """
     runs: list[Run] = []

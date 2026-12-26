@@ -31,7 +31,7 @@ jobs:
         run: pytest
       - name: Zero-dependency check
         # Install into a clean venv with NO dev extras and prove the package
-        # imports and extracts on its own (agents.md §2 rule 1).
+        # imports and extracts on its own.
         if: matrix.python-version == '3.10'
         run: |
           python -m venv /tmp/clean-venv

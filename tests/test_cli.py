@@ -1,7 +1,7 @@
 """CLI: output formats, ``-o`` file writing, error exit codes.
 
 The library contract is that malformed input raises :class:`OdfError`; the CLI
-turns that into a friendly stderr message and exit code 2 (agents.md §2).
+turns that into a friendly stderr message and exit code 2.
 """
 
 import json

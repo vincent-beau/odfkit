@@ -2,7 +2,7 @@
 block-model assertions.
 
 Golden strings below are the reviewed output of ``odfkit <fixture> -f md`` —
-if a change alters them, the diff must be explained (agents.md §5.2).
+if a change alters them, the diff must be explained.
 """
 
 from pathlib import Path

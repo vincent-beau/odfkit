@@ -1,7 +1,7 @@
 """The block model: renderer-agnostic structured output of every extractor.
 
 This is the single source of truth all renderers consume. Extractors produce
-*only* these dataclasses — never Markdown strings (``agents.md`` §2 rule 4).
+*only* these dataclasses — never Markdown strings.
 Adding fields is fine; renaming/removing is a breaking change.
 
 Inline content is modelled as a list of :class:`Run` (text + formatting flags)

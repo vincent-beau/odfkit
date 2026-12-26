@@ -120,7 +120,7 @@ def test_repeat_bomb_stays_bounded() -> None:
 
 
 def test_thousand_row_sheet_under_2s() -> None:
-    # agents.md §5.5 performance smoke: 1000 rows extract in under 2 s.
+    # Performance smoke: 1000 rows extract in under 2 s.
     rows = []
     for i in range(1000):
         cells = "".join(

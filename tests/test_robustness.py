@@ -1,4 +1,4 @@
-"""Robustness gates (agents.md §5): broken containers degrade or raise the one
+"""Robustness gates: broken containers degrade or raise the one
 documented exception (:class:`OdfError`) — never anything else, never a hang.
 
 Synthetic hostile/malformed inputs are built with ``_build`` (no LibreOffice);
@@ -21,7 +21,7 @@ CORPUS = FIXTURES / "corpus" / "random-bytes.odt"
 
 
 def test_random_bytes_corpus_raises_only_odf_error() -> None:
-    # agents.md §5.4: every extractor must survive the corpus file without an
+    # Every extractor must survive the corpus file without an
     # unhandled exception — here: a clean OdfError, nothing else leaks.
     with pytest.raises(OdfError):
         extract(CORPUS)

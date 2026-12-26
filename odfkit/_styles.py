@@ -138,7 +138,7 @@ class StyleResolver:
     def heading_level(self, h_elem: ET.Element) -> int:
         """Detect a heading's level from a ``<text:h>`` element.
 
-        Order (do not invert — ``agents.md`` §6): direct ``text:outline-level``
+        Order (do not invert): direct ``text:outline-level``
         attribute → the paragraph style's ``default-outline-level`` /
         ``paragraph-properties@text:outline-level`` → normalised style-name
         regex → default 1.

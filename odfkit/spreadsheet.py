@@ -2,7 +2,7 @@
 
 Walks ``office:body/office:spreadsheet/table:table`` (one per sheet). Cell values
 are dispatched on ``office:value-type``; formula cells are read via their cached
-``office:value`` (never evaluated — ``agents.md`` §6). Merged cells appear as
+``office:value`` (never evaluated). Merged cells appear as
 ``table:covered-table-cell`` (blank, but counted for width). LibreOffice pads
 trailing empty columns with a huge ``table:number-columns-repeated`` (e.g. 16381)
 which is collapsed, and the used range is trimmed so output stays rectangular and
