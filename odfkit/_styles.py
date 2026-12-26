@@ -101,13 +101,14 @@ class StyleResolver:
         return _decode_name(name)
 
     def char_format(self, style_name: str | None) -> dict[str, bool]:
-        """Resolve bold/italic/strikethrough for a character style.
+        """Resolve bold/italic/strikethrough/underline for a character style.
 
         Follows the ``style:parent-style-name`` chain from root to leaf so a
         child inherits its parent's formatting unless it overrides it. Returns
-        ``{"bold": bool, "italic": bool, "strikethrough": bool}``.
+        ``{"bold": bool, "italic": bool, "strikethrough": bool,
+        "underline": bool}``.
         """
-        result = {"bold": False, "italic": False, "strikethrough": False}
+        result = {"bold": False, "italic": False, "strikethrough": False, "underline": False}
         if not style_name:
             return result
         chain: list[ET.Element] = []
@@ -133,6 +134,9 @@ class StyleResolver:
             tlt = tp.get(q("style", "text-line-through-type"))
             if tls is not None or tlt is not None:
                 result["strikethrough"] = _has_strike(tls, tlt)
+            tus = tp.get(q("style", "text-underline-style"))
+            if tus is not None:
+                result["underline"] = tus != "none"
         return result
 
     def heading_level(self, h_elem: ET.Element) -> int:

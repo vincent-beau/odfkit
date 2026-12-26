@@ -83,8 +83,8 @@ def _inline_runs(
     """Flatten an element's inline content into :class:`Run` spans.
 
     Captures ``.text`` *and* every child's ``.tail`` — dropping tails is the
-    classic cause of vanished words. Resolves bold/italic/
-    strike from character styles and hyperlinks from ``<text:a>``.
+    classic cause of vanished words. Resolves bold/italic/strike/underline
+    from character styles and hyperlinks from ``<text:a>``.
     """
     runs: list[Run] = []
 
@@ -96,6 +96,7 @@ def _inline_runs(
                     bold=fmt["bold"],
                     italic=fmt["italic"],
                     strikethrough=fmt["strikethrough"],
+                    underline=fmt["underline"],
                     link=href,
                 )
             )
@@ -152,7 +153,7 @@ def _process_block(
             # heading, so like the text:h path the runs stay unformatted.
             lvl = resolver.paragraph_heading_level(style_name)
             if lvl is not None:
-                plain = {"bold": False, "italic": False, "strikethrough": False}
+                plain = {"bold": False, "italic": False, "strikethrough": False, "underline": False}
                 blocks.append(Heading(level=lvl, runs=_inline_runs(elem, plain, resolver, None)))
             else:
                 blocks.append(Paragraph(runs=_paragraph_runs(elem, resolver)))
@@ -160,7 +161,7 @@ def _process_block(
         # Headings are emphasised by the '#' marker, so do NOT also apply the
         # heading style's paragraph-level bold/italic (would give '# **x**').
         # Inline spans inside a heading still keep their own formatting.
-        plain = {"bold": False, "italic": False, "strikethrough": False}
+        plain = {"bold": False, "italic": False, "strikethrough": False, "underline": False}
         blocks.append(
             Heading(
                 level=resolver.heading_level(elem), runs=_inline_runs(elem, plain, resolver, None)

@@ -29,8 +29,12 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
 
 - [ ] Nested-table rendering fidelity (currently flattened to cell text).
 - [ ] Localized number/date formats (v1 emits raw `office:value`).
-- [ ] **Underline** formatting (campaign finding: RTF/HTML imports carry
-      `fo:text-underline`; v1 renders bold/italic/strikethrough only).
+- [x] **Underline** formatting — done 2026-12: verified that LO's HTML and
+      RTF imports write `style:text-underline-style="solid"` (the earlier
+      `fo:text-underline` note was loose phrasing — that attribute appears
+      in neither import's output). Resolves via character-style inheritance
+      to `Run.underline`, rendered as `<u>…</u>` in Markdown. Direct
+      `<text:u>` elements stay unstyled, like `<text:b>`/`<text:i>`.
 - [ ] **Headers/footers** (`office:header`/`office:footer`) — currently
       skipped; LO's own text export includes them, so oracle coverage of
       header/footer-heavy docs will always lag.

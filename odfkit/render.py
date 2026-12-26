@@ -31,10 +31,11 @@ def _merge_runs(runs: list[Run]) -> list[Run]:
     for r in runs:
         if merged:
             p = merged[-1]
-            if (p.bold, p.italic, p.strikethrough, p.link) == (
+            if (p.bold, p.italic, p.strikethrough, p.underline, p.link) == (
                 r.bold,
                 r.italic,
                 r.strikethrough,
+                r.underline,
                 r.link,
             ):
                 merged[-1] = Run(
@@ -42,6 +43,7 @@ def _merge_runs(runs: list[Run]) -> list[Run]:
                     bold=p.bold,
                     italic=p.italic,
                     strikethrough=p.strikethrough,
+                    underline=p.underline,
                     link=p.link,
                 )
                 continue
@@ -61,6 +63,8 @@ def _runs_md(runs: list[Run]) -> str:
             t = f"*{t}*"
         if r.bold:
             t = f"**{t}**"
+        if r.underline:
+            t = f"<u>{t}</u>"  # no Markdown underline syntax; HTML tag renders everywhere
         if r.link:
             t = f"[{t}]({r.link})"
         out.append(t)

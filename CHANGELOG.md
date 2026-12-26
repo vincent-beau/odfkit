@@ -6,13 +6,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Underline formatting**: character styles carrying
+  `style:text-underline-style` (what LibreOffice's HTML and RTF imports
+  write — verified against both) resolve through style inheritance to
+  `Run.underline` and render as `<u>…</u>` in Markdown, which has no native
+  underline syntax. Direct `<text:u>` elements remain unstyled, like
+  `<text:b>`/`<text:i>`.
+
 ### Changed
 
 - **Markdown merges adjacent same-format runs**: LibreOffice splits prose into
   many small spans; the renderer now collapses runs sharing identical
-  bold/italic/strikethrough/link before wrapping, so fragmented input yields
-  `**ab**` instead of `**a****b**`. Content-preserving — plain text and JSON
-  keep the raw span structure.
+  bold/italic/strikethrough/underline/link before wrapping, so fragmented
+  input yields `**ab**` instead of `**a****b**`. Content-preserving — plain
+  text and JSON keep the raw span structure.
 
 ### Fixed
 

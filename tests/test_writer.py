@@ -8,7 +8,7 @@ if a change alters them, the diff must be explained.
 from pathlib import Path
 
 import pytest
-from _build import meta_xml, odf_bytes, odt_xml
+from _build import OFFICE, STYLE, meta_xml, odf_bytes, odt_xml
 
 from odfkit import extract
 from odfkit._blocks import Block, Heading, ListItem, Paragraph, Table
@@ -163,6 +163,32 @@ def test_empty_link_text_surfaces_target() -> None:
     # The recovered URL reaches both renderers.
     assert "https://empty" in to_text(doc)
     assert "https://empty" in to_markdown(doc)
+
+
+def test_underline_style_resolution() -> None:
+    # LO's HTML/RTF imports underline via character styles (verified:
+    # style:text-underline-style="solid"); "none" explicitly disables it.
+    styles = (
+        f'<office:styles xmlns:office="{OFFICE}" xmlns:style="{STYLE}">'
+        '<style:style style:name="Ul" style:family="text">'
+        '<style:text-properties style:text-underline-style="solid"/>'
+        "</style:style>"
+        '<style:style style:name="NoUl" style:family="text">'
+        '<style:text-properties style:text-underline-style="none"/>'
+        "</style:style>"
+        "</office:styles>"
+    )
+    body = (
+        '<text:p>a <text:span text:style-name="Ul">underlined</text:span> '
+        '<text:span text:style-name="NoUl">not</text:span> b</text:p>'
+    )
+    doc = extract(odf_bytes("odt", odt_xml(body), styles_xml=styles))
+    para = doc.blocks[0]
+    assert isinstance(para, Paragraph)
+    by_text = {r.text: r for r in para.runs}
+    assert by_text["underlined"].underline is True
+    assert by_text["not"].underline is False
+    assert "<u>underlined</u>" in to_markdown(doc)
 
 
 def test_idempotent_and_equal() -> None:

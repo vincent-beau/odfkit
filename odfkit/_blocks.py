@@ -41,6 +41,7 @@ class Run:
     bold: bool = False
     italic: bool = False
     strikethrough: bool = False
+    underline: bool = False
     link: str | None = None
 
 

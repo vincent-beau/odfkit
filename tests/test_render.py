@@ -69,6 +69,21 @@ def test_markdown_merges_run_chain_of_three() -> None:
     assert to_markdown(doc) == "**abc**"
 
 
+def test_markdown_underline_marker() -> None:
+    # Markdown has no underline syntax; the renderer emits the HTML <u> tag,
+    # which every Markdown renderer passes through.
+    doc = _doc(Paragraph(runs=[Run("x", underline=True)]))
+    assert to_markdown(doc) == "<u>x</u>"
+    # Adjacent same-format runs merge into one marker (run-merge invariant).
+    doc = _doc(Paragraph(runs=[Run("a", underline=True), Run("b", underline=True)]))
+    assert to_markdown(doc) == "<u>ab</u>"
+    # Different formatting never merges; bold+underline nests.
+    doc = _doc(Paragraph(runs=[Run("a", underline=True), Run("b", bold=True)]))
+    assert to_markdown(doc) == "<u>a</u>**b**"
+    doc = _doc(Paragraph(runs=[Run("x", bold=True, underline=True)]))
+    assert to_markdown(doc) == "<u>**x**</u>"
+
+
 def test_markdown_merges_adjacent_italic_and_strike_runs() -> None:
     ital = _doc(Paragraph(runs=[Run("a", italic=True), Run("b", italic=True)]))
     assert to_markdown(ital) == "*ab*"
@@ -119,6 +134,7 @@ def test_json_roundtrip() -> None:
                         "bold": True,
                         "italic": False,
                         "strikethrough": False,
+                        "underline": False,
                         "link": None,
                     }
                 ]
