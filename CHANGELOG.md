@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 ### Security
 
 - **Hostile-input hardening** (campaign found by deliberate probes, not
@@ -108,7 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   corrupt-container path (bad zip headers, corrupt deflate streams, corrupt
   central directories, broken XML encoding declarations) converts to
   `OdfError` — verified by the fuzz gate.
-- **Test suite**: 85 tests — golden Markdown against LibreOffice-generated
+- **Test suite**: 86 tests — golden Markdown against LibreOffice-generated
   fixtures (schema-validated with the TDF ODF Validator via
   `tests/validate_fixtures.sh`), synthetic edge-case builders
   (`tests/_build.py`), ODP heuristic coverage (titles, both notes shapes,

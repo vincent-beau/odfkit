@@ -1,5 +1,7 @@
 # odfkit
 
+[![PyPI version](https://img.shields.io/pypi/v/odfkit.svg)](https://pypi.org/project/odfkit/)
+
 Pure-Python extraction of structured text from OpenDocument Format (ODF)
 files (`.odt` / `.ods` / `.odp`) → block model → Markdown / plain text / JSON.
 
@@ -18,11 +20,14 @@ automation anywhere Python runs.
 
 ## Install
 
-Not on PyPI yet — install from a checkout:
+```bash
+pip install odfkit       # zero runtime dependencies
+```
+
+For development, from a checkout:
 
 ```bash
-pip install .            # runtime (zero dependencies)
-pip install -e ".[dev]"  # + pytest / ruff / mypy for development
+pip install -e ".[dev]"  # + pytest / ruff / mypy
 ```
 
 ## Usage
@@ -143,4 +148,4 @@ build plan; deferred items live in `ROADMAP.md`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/vincent-beau/odfkit/blob/master/LICENSE).
