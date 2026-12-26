@@ -47,6 +47,11 @@ Issues = "https://github.com/vincent-beau/odfkit/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["odfkit"]
 
+[tool.hatch.build.targets.sdist]
+# hatchling does not honor the nested .codegraph/.gitignore; keep the local
+# index (2+ MB of SQLite) out of the published sdist explicitly.
+exclude = [".codegraph"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py310"
