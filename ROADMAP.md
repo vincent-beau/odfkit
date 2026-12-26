@@ -35,9 +35,15 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
       in neither import's output). Resolves via character-style inheritance
       to `Run.underline`, rendered as `<u>…</u>` in Markdown. Direct
       `<text:u>` elements stay unstyled, like `<text:b>`/`<text:i>`.
-- [ ] **Headers/footers** (`office:header`/`office:footer`) — currently
-      skipped; LO's own text export includes them, so oracle coverage of
-      header/footer-heavy docs will always lag.
+- [ ] **Headers/footers** — currently skipped; the old conformance
+      rationale ("LO's text export includes them, so oracle coverage
+      lags") was disproven 2026-12: LO 26.8's txt export prints no
+      header/footer text (verified on `3789 Header Footer First.odt`:
+      10 stored strings, none in LO's export, none in odfkit's; oracle
+      stays 100%). They live in `style:header`/`style:footer` inside
+      master-page styles (styles.xml), so extraction means resolving the
+      page→master-page mapping — build only on search-value signal
+      (header text never reaches the index today), not conformance.
 - [ ] **Change-tracking exposure**: v1 extracts the "accept all changes"
       view (insertions kept, deletions + comments dropped — pinned by test).
       Surfacing deletions/insertions as distinct blocks is a future option.
