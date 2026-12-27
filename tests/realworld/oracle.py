@@ -92,6 +92,21 @@ LIST_MARKER = re.compile(
 # A line that is *only* bullet glyphs (LO exports empty list items as "•"):
 # no information on either side — drop instead of counting it as a miss.
 ONLY_MARKER = re.compile(r"^[•◦▪○●‣∙\-\s]+$")
+# Bullet glyphs anywhere in a line, not just at the start: LO renders a list's
+# bullet character mid-line after tab-indented labels ("Label\t    • content")
+# while odfkit emits no bullet glyph at all — markers are cosmetic, structure
+# lives in the blocks. Found by the 2026-12 399-file campaign: 78 logged
+# misses across 7 ODT files, content identical on both sides. Same leniency
+# philosophy as above: a stripped line must still be found in odfkit's output.
+BULLET_GLYPH = re.compile(r"[•◦▪○●‣∙]")
+
+
+def _clean(s: str) -> str:
+    """Normalize one LO export line/cell: leading markers, then stray bullets."""
+    ln = LIST_MARKER.sub("", WS.sub(" ", s).strip())
+    ln = BULLET_GLYPH.sub(" ", ln)
+    return WS.sub(" ", ln).strip()
+
 
 CSV_FILTER = "csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,false,false,false,false,-1"
 
@@ -100,7 +115,7 @@ def norm_lines(text: str) -> list[str]:
     text = text.replace("\x0c", "\n").replace("\r", "\n").replace(BOM, "")
     out = []
     for line in text.split("\n"):
-        ln = LIST_MARKER.sub("", WS.sub(" ", line).strip())
+        ln = _clean(line)
         if ln and not ONLY_MARKER.match(ln):
             out.append(ln)
     return out
@@ -133,7 +148,7 @@ def lo_lines(path: pathlib.Path, outdir: pathlib.Path) -> list[str]:
             with open(csv_path, newline="", encoding="utf-8", errors="replace") as f:
                 for row in csvmod.reader(f):
                     for cell in row:
-                        ln = LIST_MARKER.sub("", WS.sub(" ", cell).strip())
+                        ln = _clean(cell)
                         if ln:
                             lines.append(ln)
         return lines
