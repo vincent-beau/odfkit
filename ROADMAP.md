@@ -43,7 +43,11 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
       document data: a fix is a locale-policy decision, not extraction work.
       Impact is small — the content is already indexed canonically (ISO
       dates, dot decimals), so semantic search matches; only exact
-      French-format keyword queries would miss. Stays deferred.
+      French-format keyword queries would miss. Campaign scale-up
+      2026-12 (399-file real corpus): 21 distinct spreadsheets below
+      100%, full (untruncated) miss classification = 2177 date- or
+      decimal-shaped, zero other; coverage drop tracks decimal density
+      (financial docs 61–78%, text-heavy 98.7%+). Stays deferred.
 - [x] **Underline** formatting — done 2026-12: verified that LO's HTML and
       RTF imports write `style:text-underline-style="solid"` (the earlier
       `fo:text-underline` note was loose phrasing — that attribute appears
@@ -80,7 +84,11 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
 - [ ] Preserve list number formats: LO styles number some lists with
       letters/Roman numerals ("A)", "i."); odfkit renders every ordered
       list as "1." (content identical — campaign finding on the formula
-      spec doc's conformance lists).
+      spec doc's conformance lists). Sibling artifact, 399-file campaign:
+      LO's txt export injects bullet glyphs mid-line after tab-indented
+      labels; odfkit emits none (content identical). Test-side fix —
+      oracle normalization now strips stray bullet glyphs; the 7
+      affected files read 100%.
 - [ ] Flat ODF support (`.fodt`/`.fods`/`.fodp` — single-file XML):
       currently a clear `OdfError`; real support needs single-file
       dispatch + automatic-styles wiring through `StyleResolver`.
