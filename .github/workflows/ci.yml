@@ -38,6 +38,24 @@ jobs:
           /tmp/clean-venv/bin/pip install --quiet .
           /tmp/clean-venv/bin/python -c "import odfkit; doc = odfkit.extract('tests/fixtures/rich.odt'); assert doc.title == 'Title Here'; print('zero-dep OK:', odfkit.__version__)"
 
+  fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Cache ODF Validator jar
+        uses: actions/cache@v4
+        with:
+          path: tests/.cache
+          # Key carries the validator version pinned in validate_fixtures.sh —
+          # bump it when the script's download URL changes.
+          key: odfvalidator-0.13.0-${{ runner.os }}
+      - name: Validate fixtures against ODF schemas
+        run: tests/validate_fixtures.sh
+
   package:
     runs-on: ubuntu-latest
     steps:
