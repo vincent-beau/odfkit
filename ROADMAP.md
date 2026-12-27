@@ -19,9 +19,9 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
       `tests/realworld/make_corpus.sh` downloads the odf-tc documents at
       runtime (never committed; provenance noted in the script). The
       LibreOffice QA bug-corpus remains an optional addition.
-- [ ] **Schema validation in CI**: `tests/validate_fixtures.sh` exists but is
-      local-only (needs Java + a one-time jar download); wire it as an
-      optional CI job.
+- [x] **Schema validation in CI** — done 2026-12: `fixtures` job in ci.yml
+      (setup-java 21 + cached ODF Validator jar) runs `validate_fixtures.sh`
+      on every push/PR; all fixtures conform in extended-conformance mode.
 - [x] **ODF 1.4 file support** — works today, nothing to build: odfkit
       ignores the `office:version` attribute and unknown elements by design,
       so 1.4 files extract like any other. Verified 2026-12: 9 corpus files
