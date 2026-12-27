@@ -63,6 +63,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -141,36 +142,48 @@ def lo_lines(path: pathlib.Path, outdir: pathlib.Path) -> list[str]:
     return norm_lines(txt)
 
 
+def _check_one(path: pathlib.Path) -> tuple[str, int]:
+    """Compare one file against its LO export. Returns (report block, exit code)."""
+    with tempfile.TemporaryDirectory() as td:
+        outdir = pathlib.Path(td)
+        try:
+            lines = lo_lines(path, outdir)
+        except Exception as e:  # noqa: BLE001
+            return f"{path.name}: LO conversion failed: {e}", 1
+    ours = to_text(extract(path))
+    ours_norm = WS.sub(" ", ours.replace("\x0c", " ").replace(BOM, ""))
+    missed: list[str] = []
+    hit = 0
+    for ln in lines:
+        if ln in ours_norm:
+            hit += 1
+            continue
+        words = ln.split(" ")
+        prefix = " ".join(words[:4]) if len(words) > 4 else ln
+        if prefix and prefix in ours_norm:
+            hit += 1
+        else:
+            missed.append(ln)
+    cov = hit / len(lines) * 100 if lines else 100.0
+    block = [f"{path.name}: {cov:.1f}% LO-line coverage"]
+    block += [f"    MISS: {m[:110]}" for m in missed[:12]]
+    return "\n".join(block), 0
+
+
 def main() -> int:
+    paths = [pathlib.Path(a) for a in sys.argv[1:]]
+    if not paths:
+        return 0
     exit_code = 0
-    for arg in sys.argv[1:]:
-        path = pathlib.Path(arg)
-        with tempfile.TemporaryDirectory() as td:
-            outdir = pathlib.Path(td)
-            try:
-                lines = lo_lines(path, outdir)
-            except Exception as e:  # noqa: BLE001
-                print(f"{path.name}: LO conversion failed: {e}")
+    # LO startup dominates per-file cost and each file converts in its own
+    # temp profile, so the instances are isolated — run them concurrently.
+    with ThreadPoolExecutor(max_workers=min(4, len(paths))) as pool:
+        futures = [pool.submit(_check_one, p) for p in paths]
+        for fut in as_completed(futures):
+            block, rc = fut.result()
+            print(block, flush=True)
+            if rc:
                 exit_code = 1
-                continue
-        ours = to_text(extract(path))
-        ours_norm = WS.sub(" ", ours.replace("\x0c", " ").replace(BOM, ""))
-        missed: list[str] = []
-        hit = 0
-        for ln in lines:
-            if ln in ours_norm:
-                hit += 1
-                continue
-            words = ln.split(" ")
-            prefix = " ".join(words[:4]) if len(words) > 4 else ln
-            if prefix and prefix in ours_norm:
-                hit += 1
-            else:
-                missed.append(ln)
-        cov = hit / len(lines) * 100 if lines else 100.0
-        print(f"{path.name}: {cov:.1f}% LO-line coverage")
-        for m in missed[:12]:
-            print(f"    MISS: {m[:110]}")
     return exit_code
 
 
