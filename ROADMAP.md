@@ -35,7 +35,15 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
 ## Extraction
 
 - [ ] Nested-table rendering fidelity (currently flattened to cell text).
-- [ ] Localized number/date formats (v1 emits raw `office:value`).
+- [ ] Localized number/date formats (v1 emits raw `office:value`). Real-file
+      signal 2026-12: three French *Estimatif* ODS from the user's Nextcloud
+      corpus (not the test corpus) missed 11 lines in total — dd/mm/yyyy
+      dates and comma decimals rendered per LO's locale. Those files carry
+      zero number styles, so the display comes from the locale default, not
+      document data: a fix is a locale-policy decision, not extraction work.
+      Impact is small — the content is already indexed canonically (ISO
+      dates, dot decimals), so semantic search matches; only exact
+      French-format keyword queries would miss. Stays deferred.
 - [x] **Underline** formatting — done 2026-12: verified that LO's HTML and
       RTF imports write `style:text-underline-style="solid"` (the earlier
       `fo:text-underline` note was loose phrasing — that attribute appears
