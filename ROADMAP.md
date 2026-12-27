@@ -22,15 +22,15 @@ Deferred / future work for odfkit. Items here are deliberate non-goals for v1
 - [ ] **Schema validation in CI**: `tests/validate_fixtures.sh` exists but is
       local-only (needs Java + a one-time jar download); wire it as an
       optional CI job.
-- [ ] **ODF 1.4 awareness**: approved as OASIS standard Dec 2025; not yet
-      implemented in LibreOffice. Probe 2026-12: 9 corpus files already declare
-      `office:version="1.4"` (M365 saves as 1.4) — all extract fine, none uses
-      a new feature. The 1.4 additions (decorative-object flag, gutter/placement,
-      backgrounds, cosmetic list-number formats, EASTERSUNDAY, colour filters,
-      charts, MathML, tables-in-shapes) carry no text into odfkit's scope, and
-      unknown elements are ignored by design, so 1.4 files already read. Nothing
-      to build early; re-check when LO ships the features and real docs use them
-      (first candidate: tables inside shapes).
+- [x] **ODF 1.4 file support** — works today, nothing to build: odfkit
+      ignores the `office:version` attribute and unknown elements by design,
+      so 1.4 files extract like any other. Verified 2026-12: 9 corpus files
+      declare 1.4 (M365 already saves as 1.4) — all extract fine, none uses
+      a new feature; the 1.4 additions (decorative flags, gutter/placement,
+      backgrounds, cosmetic list-numbering, EASTERSUNDAY, colour filters,
+      charts, MathML, tables-in-shapes) carry no text into odfkit's scope.
+      Re-check trigger: when LibreOffice implements the features and real
+      docs start using them (first candidate: tables inside shapes).
 
 ## Extraction
 
